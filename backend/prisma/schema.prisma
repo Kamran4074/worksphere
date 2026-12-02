@@ -1,0 +1,86 @@
+// WorkSphere database schema.
+// Assessment 01 introduces only what login and role-based access need.
+// Later assessments add projects, tasks, comments, activity, etc. (see PROJECT_PLAN.md §4).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Role of a user inside ONE organization. A user can have a different role in each org.
+enum MembershipRole {
+  OWNER
+  PROJECT_MANAGER
+  MEMBER
+  AUDITOR
+}
+
+model User {
+  id              String   @id @default(uuid()) @db.Uuid
+  /// Always stored lowercase (normalized by the API) so uniqueness is case-insensitive.
+  email           String   @unique
+  name            String
+  passwordHash    String   @map("password_hash")
+  /// Platform administrators manage the platform itself, not a single organization.
+  isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships Membership[]
+
+  @@map("organizations")
+}
+
+/// Many-to-many link between users and organizations, carrying the role.
+model Membership {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  role           MembershipRole
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  /// A user can join an organization only once.
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@map("memberships")
+}
+
+/// Refresh tokens are stored only as a SHA-256 hash, never in plain text.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  /// All tokens created from one login share a family (used for reuse detection in A04).
+  familyId  String    @map("family_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
