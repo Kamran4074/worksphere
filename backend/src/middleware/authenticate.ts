@@ -30,6 +30,20 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   next();
 };
 
+/** Like `authenticate`, but anonymous requests continue (req.user stays undefined). */
+export const optionalAuthenticate: RequestHandler = async (req, _res, next) => {
+  const token = readAccessToken(req.header("authorization"), req.cookies?.[ACCESS_COOKIE]);
+  const userId = token ? verifyAccessToken(token) : null;
+  if (userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, isPlatformAdmin: true },
+    });
+    if (user) req.user = user;
+  }
+  next();
+};
+
 /** Only platform administrators may continue. Must run after `authenticate`. */
 export const requirePlatformAdmin: RequestHandler = (req, _res, next) => {
   if (!req.user?.isPlatformAdmin) return next(forbidden());

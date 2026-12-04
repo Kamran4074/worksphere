@@ -46,7 +46,65 @@ async function main() {
     }
   }
 
+  await seedProjects(orgIds.get("acme")!);
+
   console.log(`Seeded ${orgs.length} organizations and ${users.length} users (password: ${SEED_PASSWORD}).`);
+}
+
+/** Demo projects/tasks for Acme. Skipped if they already exist, so re-running the seed is safe. */
+async function seedProjects(acmeId: string) {
+  const existing = await prisma.project.findFirst({ where: { organizationId: acmeId, name: "Website relaunch" } });
+  if (existing) return;
+
+  const byEmail = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+  const pm = await byEmail("pm@acme.test");
+  const member = await byEmail("member@acme.test");
+  const multi = await byEmail("multi@worksphere.test");
+
+  const project = await prisma.project.create({
+    data: {
+      organizationId: acmeId,
+      name: "Website relaunch",
+      description: "New marketing site and customer portal",
+      createdById: pm,
+      startDate: new Date("2026-12-01"),
+      dueDate: new Date("2027-02-28"),
+    },
+  });
+  const milestone = await prisma.milestone.create({
+    data: { organizationId: acmeId, projectId: project.id, title: "Beta launch", dueDate: new Date("2027-01-31") },
+  });
+
+  const tasks: { title: string; status: "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE"; assigneeId: string | null; priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT"; dueDate: string }[] = [
+    { title: "Design new landing page", status: "DONE", assigneeId: member, priority: "HIGH", dueDate: "2026-12-10" },
+    { title: "Build login flow", status: "IN_PROGRESS", assigneeId: member, priority: "HIGH", dueDate: "2026-12-20" },
+    { title: "Write API documentation", status: "TODO", assigneeId: multi, priority: "MEDIUM", dueDate: "2027-01-10" },
+    { title: "Set up analytics", status: "IN_REVIEW", assigneeId: pm, priority: "LOW", dueDate: "2027-01-05" },
+    { title: "Accessibility audit", status: "TODO", assigneeId: null, priority: "URGENT", dueDate: "2027-01-20" },
+  ];
+  for (const t of tasks) {
+    const task = await prisma.task.create({
+      data: {
+        organizationId: acmeId,
+        projectId: project.id,
+        milestoneId: milestone.id,
+        createdById: pm,
+        title: t.title,
+        status: t.status,
+        priority: t.priority,
+        assigneeId: t.assigneeId,
+        dueDate: new Date(t.dueDate),
+        completedAt: t.status === "DONE" ? new Date("2026-12-09") : null,
+      },
+    });
+    await prisma.activityLog.create({
+      data: { organizationId: acmeId, actorId: pm, entityType: "task", entityId: task.id, action: "task.created", changes: { title: t.title } },
+    });
+  }
+
+  await prisma.project.create({
+    data: { organizationId: acmeId, name: "Internal tooling", status: "ON_HOLD", createdById: pm },
+  });
 }
 
 main()

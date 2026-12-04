@@ -9,9 +9,8 @@ export const app = createApp();
 export const PASSWORD = "Password123!";
 
 export async function resetDb() {
-  await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "refresh_tokens", "memberships", "users", "organizations" RESTART IDENTITY CASCADE',
-  );
+  // CASCADE also empties every table that references these (projects, tasks, comments, activity...).
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users", "organizations" RESTART IDENTITY CASCADE');
 }
 
 export async function createOrg(name: string) {
@@ -40,6 +39,35 @@ export async function loginAs(email: string) {
   if (res.status !== 200) throw new Error(`login failed for ${email}: ${res.status}`);
   return agent;
 }
+
+/**
+ * Standard scenario used by most API tests:
+ * Acme (owner, pm, member, member2, auditor) and Globex (owner) — two tenants.
+ */
+export async function setupTenants() {
+  await resetDb();
+  const acme = await createOrg("Acme");
+  const globex = await createOrg("Globex");
+  const users = {
+    owner: await createUser("owner@acme.test", { orgId: acme.id, role: "OWNER" }),
+    pm: await createUser("pm@acme.test", { orgId: acme.id, role: "PROJECT_MANAGER" }),
+    member: await createUser("member@acme.test", { orgId: acme.id, role: "MEMBER" }),
+    member2: await createUser("member2@acme.test", { orgId: acme.id, role: "MEMBER" }),
+    auditor: await createUser("auditor@acme.test", { orgId: acme.id, role: "AUDITOR" }),
+    globexOwner: await createUser("owner@globex.test", { orgId: globex.id, role: "OWNER" }),
+  };
+  const agents = {
+    owner: await loginAs("owner@acme.test"),
+    pm: await loginAs("pm@acme.test"),
+    member: await loginAs("member@acme.test"),
+    member2: await loginAs("member2@acme.test"),
+    auditor: await loginAs("auditor@acme.test"),
+    globexOwner: await loginAs("owner@globex.test"),
+  };
+  return { acme, globex, users, agents, base: `/api/v1/orgs/${acme.id}`, globexBase: `/api/v1/orgs/${globex.id}` };
+}
+
+export type Tenants = Awaited<ReturnType<typeof setupTenants>>;
 
 /** Extracts a cookie value from a Set-Cookie header list. */
 export function getCookie(res: request.Response, name: string): string | undefined {

@@ -1,0 +1,65 @@
+# Manual API requests — open in VS Code with the "REST Client" extension and click "Send Request".
+# Run `npm run db:seed` first. Requests are sent straight to Express (port 4000) using cookies.
+# (A full Postman collection and OpenAPI docs come in Assessment 13.)
+
+@api = http://localhost:4000/api/v1
+
+### 1. Log in as the Acme project manager (sets cookies for the following requests)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "pm@acme.test", "password": "Password123!" }
+
+### 2. Who am I? Copy the Acme organizationId into @org below.
+GET {{api}}/auth/me
+
+@org = PASTE-ACME-ORG-ID
+
+### 3. List projects (pagination, filter, search)
+GET {{api}}/orgs/{{org}}/projects?page=1&pageSize=10&status=ACTIVE
+
+### 4. Create a project
+POST {{api}}/orgs/{{org}}/projects
+Content-Type: application/json
+
+{ "name": "Mobile app", "description": "iOS and Android", "startDate": "2026-12-05", "dueDate": "2027-03-31" }
+
+@project = PASTE-PROJECT-ID
+
+### 5. Add a milestone
+POST {{api}}/orgs/{{org}}/projects/{{project}}/milestones
+Content-Type: application/json
+
+{ "title": "MVP", "dueDate": "2027-01-31" }
+
+### 6. Create a task
+POST {{api}}/orgs/{{org}}/projects/{{project}}/tasks
+Content-Type: application/json
+
+{ "title": "Set up CI", "priority": "HIGH", "dueDate": "2026-12-20" }
+
+@task = PASTE-TASK-ID
+
+### 7. Update the task — must send the version you last read
+PATCH {{api}}/orgs/{{org}}/tasks/{{task}}
+Content-Type: application/json
+
+{ "version": 1, "status": "IN_PROGRESS" }
+
+### 8. Send the SAME request again (stale version 1) → 409 CONFLICT with the current task
+PATCH {{api}}/orgs/{{org}}/tasks/{{task}}
+Content-Type: application/json
+
+{ "version": 1, "title": "Overwrite attempt" }
+
+### 9. Task history
+GET {{api}}/orgs/{{org}}/tasks/{{task}}/activity
+
+### 10. Comment on the task
+POST {{api}}/orgs/{{org}}/tasks/{{task}}/comments
+Content-Type: application/json
+
+{ "body": "Started on this today." }
+
+### 11. Organization activity feed
+GET {{api}}/orgs/{{org}}/activity?pageSize=20

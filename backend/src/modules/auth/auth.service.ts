@@ -38,6 +38,11 @@ async function issueTokens(userId: string, familyId: string = randomUUID()): Pro
 }
 
 export const authService = {
+  /** Starts a new session (new refresh-token family) for a user. */
+  issueTokens(userId: string) {
+    return issueTokens(userId);
+  },
+
   async register(input: RegisterInput) {
     const existing = await authRepository.findUserByEmail(input.email);
     if (existing) throw conflict("An account with this email already exists");
