@@ -1,1 +1,84 @@
-# worksphere
+# WorkSphere
+
+Multi-tenant project management and workflow automation platform: organizations plan projects,
+assign work, collaborate and track delivery. Each organization only ever sees its own data.
+
+> Learner project for the Orion LMS technical assessment. Synthetic data only.
+> Progress and scope per assessment: [PROJECT_PLAN.md](PROJECT_PLAN.md) · reports: [docs/assessments](docs/assessments).
+
+## Architecture (current)
+
+```
+Browser ──► Next.js (3000) ──/api/* rewrite──► Express API (4000) ──► PostgreSQL (5432)
+             Server Components call                                    Redis (6379, used from A07)
+             the API with the user's cookies
+```
+
+| Folder | What |
+|---|---|
+| `frontend/` | Next.js App Router + TypeScript + Tailwind, TanStack Query |
+| `backend/` | Express + TypeScript + Prisma (PostgreSQL), Zod validation, pino logs |
+| `infra/` | Database init script (later: deployment and backup scripts) |
+| `docs/` | Assessment reports and design notes |
+
+## Prerequisites
+
+- Node.js 22+ (developed on 24)
+- Docker Desktop (for PostgreSQL and Redis)
+
+## Local setup
+
+```bash
+# 1. Start PostgreSQL + Redis (also creates the worksphere_test database)
+docker compose up -d
+
+# 2. Backend
+cd backend
+cp .env.example .env          # then set JWT_ACCESS_SECRET to a long random string
+npm install                   # also generates the Prisma client
+npm run db:deploy             # apply migrations
+npm run db:seed               # demo organizations and users
+npm run dev                   # http://localhost:4000
+
+# 3. Frontend (new terminal)
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev                   # http://localhost:3000
+```
+
+On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp`.
+
+## Demo accounts (seed data)
+
+All passwords: `Password123!`
+
+| Email | Role |
+|---|---|
+| admin@worksphere.test | Platform administrator |
+| owner@acme.test | Owner — Acme Corp |
+| pm@acme.test | Project manager — Acme Corp |
+| member@acme.test | Team member — Acme Corp |
+| auditor@acme.test | Auditor — Acme Corp |
+| owner@globex.test | Owner — Globex Inc |
+| multi@worksphere.test | Member in Acme, Project manager in Globex (org switcher) |
+
+## Tests
+
+```bash
+cd backend && npm test        # API tests against the real worksphere_test database (Docker must be running)
+cd frontend && npm test       # component and unit tests (no backend needed)
+```
+
+Other checks: `npm run typecheck` and (frontend) `npm run lint`.
+
+## API conventions
+
+- Base path `/api/v1`; organization data under `/api/v1/orgs/:orgId/...`
+- Success: `{ "data": ... }`, lists add `"meta": { page, pageSize, total }`
+- Errors: `{ "error": { code, message, details?, requestId } }` — never stack traces
+- Every response carries `X-Request-Id`; `GET /health` (liveness) and `GET /ready` (database check)
+
+## Known limitations
+
+See [PROJECT_PLAN.md §9](PROJECT_PLAN.md#9-known-limitations--mocks-fill-in-as-we-go).
