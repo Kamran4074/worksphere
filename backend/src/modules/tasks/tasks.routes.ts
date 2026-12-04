@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { paginationQuery } from "../../lib/pagination.js";
-import { CONTRIBUTORS, MANAGERS } from "../../lib/roles.js";
-import { requireRole } from "../../middleware/tenant.js";
+import { requirePermission } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validate.js";
 import { activityController } from "../activity/activity.controller.js";
 import { commentsController } from "../comments/comments.controller.js";
@@ -12,12 +11,12 @@ import { updateTaskSchema } from "./tasks.schema.js";
 // /api/v1/orgs/:orgId/tasks/...  (list/create live under /projects/:projectId/tasks)
 export const tasksRouter = Router({ mergeParams: true });
 
-tasksRouter.get("/:taskId", tasksController.get);
+tasksRouter.get("/:taskId", requirePermission("task:read"), tasksController.get);
 // Members may update; the service additionally checks they are the assignee or creator.
-tasksRouter.patch("/:taskId", requireRole(...CONTRIBUTORS), validate(updateTaskSchema), tasksController.update);
-tasksRouter.delete("/:taskId", requireRole(...MANAGERS), tasksController.remove);
+tasksRouter.patch("/:taskId", requirePermission("task:update"), validate(updateTaskSchema), tasksController.update);
+tasksRouter.delete("/:taskId", requirePermission("task:delete"), tasksController.remove);
 
-tasksRouter.get("/:taskId/comments", validate(paginationQuery, "query"), commentsController.list);
-tasksRouter.post("/:taskId/comments", requireRole(...CONTRIBUTORS), validate(commentBodySchema), commentsController.create);
+tasksRouter.get("/:taskId/comments", requirePermission("comment:read"), validate(paginationQuery, "query"), commentsController.list);
+tasksRouter.post("/:taskId/comments", requirePermission("comment:write"), validate(commentBodySchema), commentsController.create);
 
-tasksRouter.get("/:taskId/activity", validate(paginationQuery, "query"), activityController.listForTask);
+tasksRouter.get("/:taskId/activity", requirePermission("activity:read"), validate(paginationQuery, "query"), activityController.listForTask);

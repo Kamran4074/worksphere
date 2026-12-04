@@ -40,6 +40,7 @@ model User {
   tasksCreated    Task[]         @relation("TaskCreatedBy")
   comments        Comment[]
   activities      ActivityLog[]
+  auditEvents     AuditEvent[]
 
   @@map("users")
 }
@@ -59,6 +60,7 @@ model Organization {
   tasks       Task[]
   comments    Comment[]
   activities  ActivityLog[]
+  auditEvents AuditEvent[]
 
   @@map("organizations")
 }
@@ -293,4 +295,31 @@ model ActivityLog {
   @@index([organizationId, createdAt])
   @@index([entityType, entityId, createdAt])
   @@map("activity_logs")
+}
+
+// ───────────────────────────── Assessment 04 ─────────────────────────────
+
+/// Security audit trail (logins, token reuse, permission changes, denied access).
+/// Separate from activity_logs: those describe business changes, these describe security-relevant events.
+model AuditEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// Null for platform-level events (e.g. a failed login has no organization).
+  organizationId String?  @map("organization_id") @db.Uuid
+  /// Null when the actor is unknown (e.g. failed login for an unknown email).
+  actorId        String?  @map("actor_id") @db.Uuid
+  action         String
+  targetType     String?  @map("target_type")
+  targetId       String?  @map("target_id")
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_events")
 }
