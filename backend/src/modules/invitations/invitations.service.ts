@@ -1,0 +1,126 @@
+// Invitations: an owner invites an email with a role; the invitee accepts with a one-time token.
+// Email delivery is added in A08 — until then the API returns the invite link to the owner.
+import bcrypt from "bcryptjs";
+import { env } from "../../config/env.js";
+import { recordActivity } from "../../lib/activity.js";
+import type { OrgContext } from "../../lib/context.js";
+import { AppError, badRequest, conflict, notFound, unauthenticated } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import { generateRefreshToken as generateToken, hashToken } from "../auth/tokens.js";
+import { invitationsRepository } from "./invitations.repository.js";
+import type { AcceptInvitationInput, CreateInvitationInput } from "./invitations.schema.js";
+
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const invalidInvitation = () => new AppError(400, "VALIDATION_ERROR", "This invitation is invalid, expired or already used.");
+
+export const invitationsService = {
+  list(ctx: OrgContext) {
+    return invitationsRepository.listPending(ctx.organizationId);
+  },
+
+  async create(ctx: OrgContext, input: CreateInvitationInput) {
+    const { token, tokenHash } = generateToken();
+
+    const invitation = await prisma.$transaction(async (tx) => {
+      const existingUser = await invitationsRepository.findUserByEmail(input.email, tx);
+      if (existingUser && (await invitationsRepository.findMembership(ctx.organizationId, existingUser.id, tx))) {
+        throw conflict("This person is already a member of the organization");
+      }
+      if (await invitationsRepository.findPendingForEmail(ctx.organizationId, input.email, tx)) {
+        throw conflict("A pending invitation already exists for this email");
+      }
+
+      const created = await invitationsRepository.create(
+        {
+          organizationId: ctx.organizationId,
+          email: input.email,
+          role: input.role,
+          tokenHash,
+          invitedById: ctx.userId,
+          expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+        },
+        tx,
+      );
+      await recordActivity(tx, ctx, {
+        entityType: "invitation",
+        entityId: created.id,
+        action: "invitation.created",
+        changes: { email: input.email, role: input.role },
+      });
+      return created;
+    });
+
+    // The plain token is shown exactly once (only its hash is stored).
+    return { ...invitation, inviteToken: token, inviteUrl: `/invite/${token}` };
+  },
+
+  async revoke(ctx: OrgContext, invitationId: string) {
+    await prisma.$transaction(async (tx) => {
+      const invitation = await invitationsRepository.findById(ctx.organizationId, invitationId, tx);
+      if (!invitation) throw notFound("Invitation not found");
+      if (!(await invitationsRepository.revoke(invitation.id, tx))) throw conflict("Invitation is no longer pending");
+      await recordActivity(tx, ctx, {
+        entityType: "invitation",
+        entityId: invitation.id,
+        action: "invitation.revoked",
+        changes: { email: invitation.email },
+      });
+    });
+  },
+
+  /**
+   * Accepting:
+   *  - new email → name + password required, account is created and signed in;
+   *  - existing account → the caller must be signed in as that email.
+   * Returns the userId when a new session must be started.
+   */
+  async accept(input: AcceptInvitationInput, currentUser: { id: string; email: string } | undefined) {
+    const passwordHash = input.password ? await bcrypt.hash(input.password, env.BCRYPT_ROUNDS) : undefined;
+
+    return prisma.$transaction(async (tx) => {
+      const invitation = await invitationsRepository.findByTokenHash(hashToken(input.token), tx);
+      if (!invitation || invitation.acceptedAt || invitation.revokedAt || invitation.expiresAt <= new Date()) {
+        throw invalidInvitation();
+      }
+
+      let userId: string;
+      let newSession = false;
+      const existing = await invitationsRepository.findUserByEmail(invitation.email, tx);
+
+      if (existing) {
+        if (!currentUser || currentUser.id !== existing.id) {
+          throw unauthenticated(`Sign in as ${invitation.email} to accept this invitation`);
+        }
+        userId = existing.id;
+      } else {
+        if (!input.name || !passwordHash) {
+          throw badRequest("Invalid request", [
+            ...(!input.name ? [{ field: "name", message: "Name is required to create your account" }] : []),
+            ...(!passwordHash ? [{ field: "password", message: "Password is required to create your account" }] : []),
+          ]);
+        }
+        const user = await tx.user.create({ data: { email: invitation.email, name: input.name, passwordHash } });
+        userId = user.id;
+        newSession = true;
+      }
+
+      // Guard against double-accept (two clicks, two tabs): only one request can flip acceptedAt.
+      if (!(await invitationsRepository.markAccepted(invitation.id, tx))) throw invalidInvitation();
+      if (await invitationsRepository.findMembership(invitation.organizationId, userId, tx)) {
+        throw conflict("You are already a member of this organization");
+      }
+
+      const membership = await tx.membership.create({
+        data: { userId, organizationId: invitation.organizationId, role: invitation.role },
+      });
+      await recordActivity(
+        tx,
+        { organizationId: invitation.organizationId, userId },
+        { entityType: "membership", entityId: membership.id, action: "invitation.accepted", changes: { role: invitation.role } },
+      );
+
+      return { userId, newSession, organizationId: invitation.organizationId, organizationName: invitation.organization.name };
+    });
+  },
+};
