@@ -30,6 +30,14 @@ export const invitationsRepository = {
     });
   },
 
+  /** Expired invitations still count as "open" for the unique index, so close them before re-inviting. */
+  revokeExpiredForEmail(organizationId: string, email: string, tx: Tx) {
+    return tx.invitation.updateMany({
+      where: { organizationId, email, acceptedAt: null, revokedAt: null, expiresAt: { lte: new Date() } },
+      data: { revokedAt: new Date() },
+    });
+  },
+
   findById(organizationId: string, id: string, tx: Tx = prisma) {
     return tx.invitation.findFirst({ where: { id, organizationId } });
   },
