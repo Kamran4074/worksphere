@@ -17,12 +17,15 @@
    - AI assistant: writes the code for the current assessment, explains it, gives suggested commit messages,
      writes the assessment report and demo script.
    - Me: review the code, run it locally, commit, push, open/merge the PR, tag, record the video, submit.
-   - The AI assistant does **not** commit or push.
+   - The AI assistant may create **local** commits on the assessment branch when asked; it never pushes, merges or tags.
 4. **No surprise changes.** No new libraries, folders or patterns outside this plan without discussing first.
 5. **Honesty.** Anything mocked, sandboxed or incomplete is listed in §9 *Known limitations* and in that
    assessment's report. Never present a mock as a production integration.
 6. **No secrets in Git.** Only `.env.example` with placeholder values is committed. `.env` is git-ignored.
 7. **Every assessment ends with evidence:** tests passing, report (PDF), demo video, git tag.
+8. **No AI attribution in Git.** Commit messages and PR descriptions must **never** contain
+   `Co-Authored-By: Claude …`, "Generated with Claude Code" or any other AI co-author/attribution line.
+   Commits show only me as author. (History was rewritten on 2026-12-04 to remove such lines.)
 
 ---
 
@@ -407,3 +410,4 @@ rule types, calendar integration, payments.
 | 2026-12-01 | Hosting decided: Render free tier |
 | 2026-12-04 | Backend tests use Vitest (not Jest); members page open to owner + PM; `/forbidden` instead of `/403` |
 | 2026-12-04 | A04: separate `audit_events` table; refresh reuse grace window 10 s; rate limit per IP+email; CSRF via Origin check (`APP_ORIGINS`) |
+| 2026-12-04 | Rule 8: no AI co-author/attribution lines in commits or PRs; AI may make local commits only |
