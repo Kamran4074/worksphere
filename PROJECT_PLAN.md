@@ -92,7 +92,7 @@ Then:
 | Cache / jobs | Redis + BullMQ | Required; simple retry/backoff built in |
 | Real-time | Socket.IO (one room per project) | Easy to explain |
 | Python | Python 3.11, FastAPI, Pydantic, pytest | Required |
-| Tests | Vitest + React Testing Library (web), Jest + Supertest (API), pytest + HTTPX (Python), Playwright (E2E) | Required |
+| Tests | Vitest + React Testing Library (web), **Vitest** + Supertest (API), pytest + HTTPX (Python), Playwright (E2E) | Brief allows Jest or Vitest; one runner for both TS apps, native ESM support |
 | Email (sandbox) | Mailpit (local SMTP inbox) | Real SMTP, no real emails sent |
 | Object storage | MinIO (S3-compatible API) | Real S3 API, runs locally |
 | Logging | pino (JSON logs with request ID) | Structured logs |
@@ -297,9 +297,9 @@ rule types, calendar integration, payments.
   - `/admin` — platform admin layout: organization list
   - `/orgs/[orgId]/dashboard` — org layout; nav depends on role
   - `/orgs/[orgId]/projects` — placeholder list with empty state (real data in A02)
-  - `/orgs/[orgId]/members` — owner only (real data)
+  - `/orgs/[orgId]/members` — owner + project manager (real data; PMs need it to assign work)
   - `/orgs/[orgId]/audit` — auditor & owner (placeholder until A04)
-  - `/403`, `not-found`
+  - `/forbidden`, `not-found`
 - `middleware.ts`: no auth cookie → redirect to `/login`.
 - Server components for layouts and static shells; client components for forms and anything using TanStack Query.
 - Reusable form pieces: `FormField`, `SubmitButton`, Zod schemas shared by login/register.
@@ -311,7 +311,7 @@ rule types, calendar integration, payments.
 ### 6.4 Tests
 - **Frontend (Vitest + RTL):** login form — valid submit, invalid input shows errors, server 401 shows safe
   message; role nav — correct items per role; protected-route redirect logic.
-- **Backend (Jest + Supertest):** login success; wrong password 401; invalid body 400; `/me` without cookie 401;
+- **Backend (Vitest + Supertest):** login success; wrong password 401; invalid body 400; `/me` without cookie 401;
   `/admin/organizations` as member 403; `/orgs/:otherOrg/members` → 404; DB down → safe 500/503.
 
 ### 6.5 Evidence for submission
@@ -377,7 +377,7 @@ rule types, calendar integration, payments.
 
 | # | Assessment | Status | Tag |
 |---|---|---|---|
-| 01 | Frontend architecture | ⏳ Next | |
+| 01 | Frontend architecture | ✅ Done — ready to submit | assessment-01 |
 | 02 | Express core API | | |
 | 03 | PostgreSQL data model | | |
 | 04 | Auth & authorization | | |
@@ -401,3 +401,4 @@ rule types, calendar integration, payments.
 |---|---|
 | 2026-12-01 | Initial plan agreed |
 | 2026-12-01 | Hosting decided: Render free tier |
+| 2026-12-04 | Backend tests use Vitest (not Jest); members page open to owner + PM; `/forbidden` instead of `/403` |
