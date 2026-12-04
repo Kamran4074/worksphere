@@ -15,6 +15,9 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       JWT_ACCESS_SECRET: "test-only-secret-that-is-at-least-32-characters-long",
       BCRYPT_ROUNDS: "4", // fast hashing in tests only
+      // Tests log in many times; the dedicated rate-limit test builds an app with a low limit.
+      LOGIN_RATE_LIMIT_MAX: "100000",
+      AUTH_RATE_LIMIT_MAX: "100000",
     },
   },
 });

@@ -5,11 +5,15 @@ import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { logger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { env } from "./config/env.js";
 import { authenticate } from "./middleware/authenticate.js";
+import { csrfOriginCheck } from "./middleware/csrf.js";
+import { createAuthRateLimiter, createLoginRateLimiter } from "./middleware/rate-limit.js";
 import { requestId } from "./middleware/request-id.js";
 import { requireMembership } from "./middleware/tenant.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
-import { authRouter } from "./modules/auth/auth.routes.js";
+import { auditRouter } from "./modules/audit/audit.routes.js";
+import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { activityRouter } from "./modules/activity/activity.routes.js";
 import { commentsRouter } from "./modules/comments/comments.routes.js";
@@ -20,8 +24,16 @@ import { projectsRouter } from "./modules/projects/projects.routes.js";
 import { tasksRouter } from "./modules/tasks/tasks.routes.js";
 import { teamsRouter } from "./modules/teams/teams.routes.js";
 
-export function createApp() {
+export interface AppOptions {
+  loginRateLimitMax?: number;
+  authRateLimitMax?: number;
+  allowedOrigins?: string[];
+}
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
+  const authLimiter = createAuthRateLimiter(options.authRateLimitMax ?? env.AUTH_RATE_LIMIT_MAX);
+  const loginLimiter = createLoginRateLimiter(options.loginRateLimitMax ?? env.LOGIN_RATE_LIMIT_MAX);
 
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // behind one reverse proxy (Next.js rewrite / Render) in deployment
@@ -38,6 +50,7 @@ export function createApp() {
   app.use(helmet());
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
+  app.use(csrfOriginCheck(options.allowedOrigins ?? env.APP_ORIGINS));
 
   app.use(healthRouter);
 
@@ -51,12 +64,13 @@ export function createApp() {
   org.use("/tasks", tasksRouter);
   org.use("/comments", commentsRouter);
   org.use("/activity", activityRouter);
+  org.use("/audit-events", auditRouter);
   org.use("/", organizationsRouter);
 
   const v1 = express.Router();
-  v1.use("/auth", authRouter);
+  v1.use("/auth", createAuthRouter({ login: loginLimiter, auth: authLimiter }));
   v1.use("/admin", adminRouter);
-  v1.use("/invitations", publicInvitationsRouter);
+  v1.use("/invitations", authLimiter, publicInvitationsRouter);
   v1.use("/orgs/:orgId", org);
   app.use("/api/v1", v1);
 

@@ -12,6 +12,15 @@ const envSchema = z.object({
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
+  /** Browser origins allowed to send state-changing requests (comma-separated). */
+  APP_ORIGINS: z
+    .string()
+    .default("http://localhost:3000")
+    .transform((value) => value.split(",").map((o) => o.trim()).filter(Boolean)),
+  /** Login attempts per IP + email per 15 minutes. */
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  /** Other auth requests (register, refresh, invitation accept) per IP per 15 minutes. */
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
 });
 
 const parsed = envSchema.safeParse(process.env);

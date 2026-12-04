@@ -63,3 +63,27 @@ Content-Type: application/json
 
 ### 11. Organization activity feed
 GET {{api}}/orgs/{{org}}/activity?pageSize=20
+
+# ---------------- Assessment 04: security ----------------
+
+### 12. Audit log (403 for the PM — log in as auditor@acme.test or owner@acme.test first)
+GET {{api}}/orgs/{{org}}/audit-events?pageSize=20
+
+### 13. CSRF check — a foreign Origin is rejected with 403
+POST {{api}}/auth/login
+Origin: https://evil.example
+Content-Type: application/json
+
+{ "email": "pm@acme.test", "password": "Password123!" }
+
+### 14. Brute force — send this 11 times: the 11th returns 429 RATE_LIMITED with Retry-After
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "member@acme.test", "password": "wrong-password" }
+
+### 15. Rotate the refresh token
+POST {{api}}/auth/refresh
+
+### 16. Sign out of every device
+POST {{api}}/auth/logout-all
