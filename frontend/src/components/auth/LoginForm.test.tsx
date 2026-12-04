@@ -20,7 +20,8 @@ function jsonResponse(status: number, body: unknown) {
 
 /** fetch mock: silent refresh fails (no session), login answers with the given response. */
 function mockFetch(loginResponse: () => Response | Promise<Response>) {
-  const fetchMock = vi.fn(async (url: string) => {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    void init; // second argument kept so tests can inspect the request body
     if (url.endsWith("/auth/refresh")) return jsonResponse(401, { error: { code: "UNAUTHENTICATED", message: "x" } });
     return loginResponse();
   });

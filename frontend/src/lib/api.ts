@@ -61,6 +61,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       if (await refreshSession()) {
         res = await send(path, init);
       } else {
+        // Session is gone: a full page load to /login also clears all client state.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign("/login");
       }
     }
