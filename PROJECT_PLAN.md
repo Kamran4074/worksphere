@@ -358,6 +358,10 @@ rule types, calendar integration, payments.
 | Payments | Not implemented | Brief requires it only "if plans are included"; WorkSphere has no paid plans |
 | Email | Sandbox (Mailpit local, Mailtrap in production) | Real SMTP protocol; no real delivery |
 | Object storage | MinIO locally, S3-compatible provider in production | Switched by env vars only |
+| Login rate limiting | In-memory store | Resets on restart, per instance; move to Redis store in A07 |
+| Access-token revocation | Not immediate | Valid up to 15 min after logout (no deny-list); refresh token is revoked at once |
+| npm audit | Dev-only advisory | Prisma CLI dev dependency (`effect`); not in production image; recheck in A11 |
+| Event timestamps | `timestamp(3)` UTC | Prisma default, not `timestamptz`; always written in UTC |
 | Hosting | Render free tier | Services sleep when idle (cold start 30–60 s); worker runs inside API process; Redis non-persistent; free Postgres expires after ~30 days |
 
 ---
@@ -380,7 +384,7 @@ rule types, calendar integration, payments.
 | 01 | Frontend architecture | ✅ Done — ready to submit | assessment-01 |
 | 02 | Express core API | ✅ Done — ready to submit | assessment-02 |
 | 03 | PostgreSQL data model | ✅ Done — ready to submit | assessment-03 |
-| 04 | Auth & authorization | | |
+| 04 | Auth & authorization | ✅ Done — ready to submit | assessment-04 |
 | 05 | Python processing | | |
 | 06 | FastAPI analytics | | |
 | 07 | Real-time & jobs | | |
@@ -402,3 +406,4 @@ rule types, calendar integration, payments.
 | 2026-12-01 | Initial plan agreed |
 | 2026-12-01 | Hosting decided: Render free tier |
 | 2026-12-04 | Backend tests use Vitest (not Jest); members page open to owner + PM; `/forbidden` instead of `/403` |
+| 2026-12-04 | A04: separate `audit_events` table; refresh reuse grace window 10 s; rate limit per IP+email; CSRF via Origin check (`APP_ORIGINS`) |
