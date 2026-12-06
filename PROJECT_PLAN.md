@@ -232,11 +232,11 @@ A user can belong to several orgs with a different role in each (many-to-many vi
 | Task | projectId, organizationId, milestoneId?, parentTaskId? (subtasks), assigneeId?, title, status, priority, dueDate, **version** | A02 |
 | Comment | taskId, organizationId, authorId, body | A02 |
 | ActivityLog | organizationId, actorId, entityType, entityId, action, changes (JSON), createdAt | A02 |
-| Attachment | taskId, organizationId, uploaderId, objectKey, fileName, size, mimeType | A08 |
+| Attachment | taskId, organizationId, uploaderId, objectKey (unique), fileName, size, mimeType, status (PENDING \| READY), uploadedAt | A08 |
 | Notification | organizationId, userId, type, dedupeKey, taskId?, title, readAt — unique (userId, dedupeKey) | A07 |
 | WorkflowRule | organizationId, projectId?, name, toStatus, action (NOTIFY_USER \| ASSIGN_USER), targetUserId, enabled | A07 |
 | FailedJob | queue, jobId — unique (queue, jobId), name, data (JSON), error, attempts, retriedAt | A07 |
-| WebhookEvent | provider, eventId — unique (provider, eventId), processedAt | A08 |
+| WebhookEvent | provider, eventId — unique (provider, eventId), type, organizationId?, payload, status (PROCESSED \| IGNORED), receivedAt | A08 |
 | AuditEvent | organizationId?, actorId, action, targetType, targetId, ip, createdAt | A04 |
 
 Every tenant-owned table carries `organizationId` + index. Subtasks = tasks with `parentTaskId` (one table, simpler).
@@ -361,7 +361,10 @@ rule types, calendar integration, payments.
 |---|---|---|
 | Payments | Not implemented | Brief requires it only "if plans are included"; WorkSphere has no paid plans |
 | Email | Sandbox (Mailpit local, Mailtrap in production) | Real SMTP protocol; no real delivery |
-| Object storage | MinIO locally, S3-compatible provider in production | Switched by env vars only |
+| Object storage | MinIO locally (Chainguard build), S3-compatible provider in production | Switched by env vars only; the official `minio/minio` image is no longer published, so compose uses `cgr.dev/chainguard/minio:latest` (free tier offers only `latest`) |
+| Email delivery | At-least-once | A crash between "SMTP accepted" and "sent timestamp saved" can send a second copy (same Message-ID); invitation email jobs keep the one-time token in Redis until sent, redacted in `failed_jobs` |
+| Pending uploads | Not cleaned up automatically | A requested-but-never-uploaded attachment stays PENDING (invisible); in production add a bucket lifecycle rule + a cleanup job |
+| Webhook secret | One per provider (platform-level) | Not per organization; the payload's organization must own the task, so a valid event cannot write across tenants, but a leaked secret affects all orgs |
 | Login rate limiting | In-memory store | Resets on restart, per instance; still in-memory after A07 (one API instance on Render) — move to Redis store if scaled out |
 | Access-token revocation | Not immediate | Valid up to 15 min after logout (no deny-list); refresh token is revoked at once |
 | npm audit | Dev-only advisory | Prisma CLI dev dependency (`effect`); not in production image; recheck in A11 |
@@ -379,7 +382,7 @@ rule types, calendar integration, payments.
 | Decision | Status |
 |---|---|
 | Hosting | ✅ Render free tier (see §3.8) — create account early |
-| Production storage provider (Supabase vs Backblaze) | Pending — decide at A08 |
+| Production storage provider (Supabase vs Backblaze) | Pending — decide at A14; the code only needs S3 env vars (tested against MinIO) |
 | Disclose AI assistance in README | Pending — check cohort policy |
 | Video format | Screen + voice (default) |
 
@@ -396,7 +399,7 @@ rule types, calendar integration, payments.
 | 05 | Python processing | ✅ Done — ready to submit | assessment-05 |
 | 06 | FastAPI analytics | ✅ Done — ready to submit | assessment-06 |
 | 07 | Real-time & jobs | ✅ Done — ready to submit | assessment-07 |
-| 08 | Integrations | | |
+| 08 | Integrations | ✅ Done — ready to submit | assessment-08 |
 | 09 | Docker & environments | | |
 | 10 | Git & collaboration | | |
 | 11 | CI/CD | | |
@@ -418,3 +421,4 @@ rule types, calendar integration, payments.
 | 2026-12-04 | Rule 8: no AI co-author/attribution lines in commits or PRs; AI may make local commits only |
 | 2026-12-06 | A06: Express → FastAPI via `/v1/analytics/summary`; `analytics:read` = owner, PM, auditor; upstream 4xx → 502, timeout/5xx → 503 |
 | 2026-12-06 | A07: Notification uses `dedupeKey` instead of `(activityId, userId)` (also covers reminders/rules); WorkflowRule uses typed columns instead of JSON; new `failed_jobs` dead-letter table; Socket.IO path `/api/socket.io` with `addTrailingSlash: false` (Next.js proxy); `/ready` = DB required, Redis → degraded |
+| 2026-12-06 | A08: email via a BullMQ `email` queue (invitations + notifications) with sent timestamps; attachments via presigned PUT/GET with signed Content-Type + Content-Length and a HeadObject check; Git provider webhook `commit.pushed` (HMAC over `t.rawBody`, 5-min window, dedupe in the same transaction); MinIO image from Chainguard |

@@ -17,8 +17,11 @@ Browser ──► Next.js (3000) ──/api/* rewrite──► Express API (4000
                                                   ▼
                                    Redis (6379): BullMQ queues + analytics cache
                                                   ▲
-                                   BullMQ workers (notifications, reminders, analytics refresh)
+                                   BullMQ workers (notifications, reminders, analytics refresh, email)
                                    inside the API process (RUN_WORKER=true) or `npm run worker`
+                                     └─ SMTP ──► Mailpit (1025, inbox UI 8025)
+
+Browser ──presigned PUT/GET──► MinIO (9000, console 9001)    Git provider ──signed webhook──► Express
 ```
 
 | Folder | What |
@@ -33,13 +36,13 @@ Browser ──► Next.js (3000) ──/api/* rewrite──► Express API (4000
 ## Prerequisites
 
 - Node.js 22+ (developed on 24)
-- Docker Desktop (for PostgreSQL and Redis)
+- Docker Desktop (PostgreSQL, Redis, Mailpit, MinIO)
 - Python 3.11 (for `python-package/`)
 
 ## Local setup
 
 ```bash
-# 1. Start PostgreSQL + Redis (also creates the worksphere_test database)
+# 1. Start PostgreSQL, Redis, Mailpit and MinIO (also creates the worksphere_test database)
 docker compose up -d
 
 # 2. Backend
@@ -63,6 +66,10 @@ Background jobs need Redis (started by `docker compose`). The API runs the worke
 (the default in `.env.example`). To run them as a separate process instead: set `RUN_WORKER=false` and start
 `npm run worker` in a second terminal.
 
+Local sandboxes: emails land in Mailpit (http://localhost:8025), attachments in MinIO (http://localhost:9001,
+login `worksphere` / `worksphere-dev-secret`). Nothing is sent to real people. To try the signed webhook:
+`cd backend; npm run webhook:send -- <orgId> <taskId>` (needs `WEBHOOK_GIT_SECRET` in `backend/.env`).
+
 Python package: see [python-package/README.md](python-package/README.md).
 Analytics service: see [analytics-service/README.md](analytics-service/README.md). Put the same `ANALYTICS_API_KEY`
 in `analytics-service/.env` and `backend/.env`.
@@ -84,7 +91,7 @@ All passwords: `Password123!`
 ## Tests
 
 ```bash
-cd backend && npm test        # API tests against the real worksphere_test database (Docker must be running)
+cd backend && npm test        # API tests against real PostgreSQL, Redis, Mailpit and MinIO (docker compose up -d)
 cd frontend && npm test       # component and unit tests (no backend needed)
 cd python-package && .venv\Scripts\python -m pytest   # Python package tests
 cd analytics-service && .venv\Scripts\python -m pytest   # FastAPI service tests
