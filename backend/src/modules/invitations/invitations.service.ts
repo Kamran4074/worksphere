@@ -27,6 +27,8 @@ export const invitationsService = {
       if (existingUser && (await invitationsRepository.findMembership(ctx.organizationId, existingUser.id, tx))) {
         throw conflict("This person is already a member of the organization");
       }
+      await invitationsRepository.revokeExpiredForEmail(ctx.organizationId, input.email, tx);
+      // The partial unique index (invitations_one_open_per_email_idx) also guards this against races.
       if (await invitationsRepository.findPendingForEmail(ctx.organizationId, input.email, tx)) {
         throw conflict("A pending invitation already exists for this email");
       }

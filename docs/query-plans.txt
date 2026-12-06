@@ -1,0 +1,45 @@
+Inserting 20 projects, 50,000 tasks, 100,000 activity rows (rolled back at the end)...
+
+=== Task list for a project (partial index: tasks_top_level_by_project_idx) ===
+Limit (actual time=0.032..0.041 rows=20 loops=1)
+  ->  Index Scan using tasks_top_level_by_project_idx on tasks (actual time=0.030..0.037 rows=20 loops=1)
+        Index Cond: (project_id = '<uuid>'::uuid)
+Planning Time: 0.550 ms
+Execution Time: 0.089 ms
+
+=== Tasks assigned to a user (index: tasks_organization_id_assignee_id_idx) ===
+Limit (actual time=0.010..0.630 rows=20 loops=1)
+  ->  Seq Scan on tasks (actual time=0.009..0.626 rows=20 loops=1)
+        Filter: ((organization_id = '<uuid>'::uuid) AND (assignee_id = '<uuid>'::uuid))
+        Rows Removed by Filter: 41
+Planning Time: 0.218 ms
+Execution Time: 0.644 ms
+
+=== Organization activity feed (index: activity_logs_organization_id_created_at_idx) ===
+Limit (actual time=0.089..0.116 rows=20 loops=1)
+  ->  Index Scan Backward using activity_logs_organization_id_created_at_idx on activity_logs (actual time=0.088..0.113 rows=20 loops=1)
+        Index Cond: (organization_id = '<uuid>'::uuid)
+Planning Time: 0.864 ms
+Execution Time: 0.157 ms
+
+=== History of one task (index: activity_logs_entity_type_entity_id_created_at_idx) ===
+Index Scan Backward using activity_logs_entity_type_entity_id_created_at_idx on activity_logs (actual time=0.071..0.077 rows=2 loops=1)
+  Index Cond: ((entity_type = 'task'::text) AND (entity_id = '<uuid>'::uuid))
+Planning Time: 0.354 ms
+Execution Time: 0.108 ms
+
+=== Task list WITHOUT the partial index (for comparison) ===
+Limit (actual time=1.376..1.381 rows=20 loops=1)
+  ->  Sort (actual time=1.375..1.377 rows=20 loops=1)
+        Sort Key: created_at DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        ->  Bitmap Heap Scan on tasks (actual time=0.128..0.824 rows=2500 loops=1)
+              Recheck Cond: (project_id = '<uuid>'::uuid)
+              Filter: (parent_task_id IS NULL)
+              Heap Blocks: exact=48
+              ->  Bitmap Index Scan on tasks_project_id_status_idx (actual time=0.110..0.110 rows=2500 loops=1)
+                    Index Cond: (project_id = '<uuid>'::uuid)
+Planning Time: 0.293 ms
+Execution Time: 1.504 ms
+
+Rolled back — no benchmark data was kept.

@@ -379,7 +379,7 @@ rule types, calendar integration, payments.
 |---|---|---|---|
 | 01 | Frontend architecture | ✅ Done — ready to submit | assessment-01 |
 | 02 | Express core API | ✅ Done — ready to submit | assessment-02 |
-| 03 | PostgreSQL data model | | |
+| 03 | PostgreSQL data model | ✅ Done — ready to submit | assessment-03 |
 | 04 | Auth & authorization | | |
 | 05 | Python processing | | |
 | 06 | FastAPI analytics | | |
