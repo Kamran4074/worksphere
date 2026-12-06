@@ -8,6 +8,7 @@ export type ErrorCode =
   | "NOT_FOUND"
   | "CONFLICT"
   | "RATE_LIMITED"
+  | "BAD_GATEWAY"
   | "SERVICE_UNAVAILABLE"
   | "INTERNAL_ERROR";
 
@@ -35,3 +36,7 @@ export const forbidden = (message = "You do not have permission to perform this 
 export const notFound = (message = "Resource not found") => new AppError(404, "NOT_FOUND", message);
 
 export const conflict = (message: string) => new AppError(409, "CONFLICT", message);
+
+export const serviceUnavailable = (message: string) => new AppError(503, "SERVICE_UNAVAILABLE", message);
+
+export const badGateway = (message: string) => new AppError(502, "BAD_GATEWAY", message);

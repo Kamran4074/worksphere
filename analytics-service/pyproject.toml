@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "worksphere-analytics"
+version = "0.1.0"
+description = "Stateless FastAPI analytics service for WorkSphere (project health, workload, cycle time, delivery)."
+requires-python = ">=3.11"
+# worksphere-reports is the local package in ../python-package (installed with pip install -e ../python-package).
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30", "pydantic>=2.7,<3", "worksphere-reports"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

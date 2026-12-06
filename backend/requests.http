@@ -87,3 +87,20 @@ POST {{api}}/auth/refresh
 
 ### 16. Sign out of every device
 POST {{api}}/auth/logout-all
+
+# ---------------- Assessment 06: analytics (FastAPI must be running on :8000) ----------------
+# Log in as pm@acme.test (request 1) first. Members get 403.
+
+### 17. Organization analytics (all projects)
+GET {{api}}/orgs/{{org}}/analytics?weeks=8
+X-Request-Id: demo-a06-org
+
+### 18. One project's analytics
+GET {{api}}/orgs/{{org}}/analytics/projects/{{project}}?weeks=4
+X-Request-Id: demo-a06-project
+
+### 19. Call the analytics service directly (Swagger: http://localhost:8000/docs) — 401 without X-API-Key
+POST http://localhost:8000/v1/analytics/summary
+Content-Type: application/json
+
+{ "organization_id": "acme", "as_of": "2026-12-06", "tasks": [] }
