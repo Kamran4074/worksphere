@@ -1,0 +1,27 @@
+{
+  "as_of": "2026-12-01",
+  "organization_id": "acme",
+  "rows_read": 15,
+  "valid_events": 12,
+  "events_applied": 11,
+  "invalid_rows": 3,
+  "tasks": 5,
+  "open_tasks": 2,
+  "completed_tasks": 2,
+  "deleted_tasks": 1,
+  "overdue_tasks": 1,
+  "error_samples": [
+    {
+      "line": 13,
+      "message": "action: Input should be 'task.created', 'task.status_changed', 'task.assigned', 'task.due_date_changed' or 'task.deleted'"
+    },
+    {
+      "line": 14,
+      "message": "occurred_at: Input should be a valid datetime or date, input is too short"
+    },
+    {
+      "line": 15,
+      "message": "invalid JSON: Expecting ',' delimiter"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{"event_id":"e1","organization_id":"acme","project_id":"website","task_id":"t1","actor_id":"pm","action":"task.created","occurred_at":"2026-11-02T09:00:00Z","status":"TODO","assignee_id":"maya","due_date":"2026-11-10"}
+{"event_id":"e2","organization_id":"acme","project_id":"website","task_id":"t2","actor_id":"pm","action":"task.created","occurred_at":"2026-11-02T10:00:00Z","status":"TODO","assignee_id":"maya","due_date":"2026-11-20"}
+{"event_id":"e3","organization_id":"acme","project_id":"website","task_id":"t3","actor_id":"pm","action":"task.created","occurred_at":"2026-11-03T09:00:00Z","status":"TODO","assignee_id":"liam","due_date":"2026-11-25"}
+{"event_id":"e4","organization_id":"acme","project_id":"tooling","task_id":"t4","actor_id":"pm","action":"task.created","occurred_at":"2026-11-03T12:00:00Z","status":"TODO","due_date":"2026-12-20"}
+{"event_id":"e5","organization_id":"acme","project_id":"website","task_id":"t1","actor_id":"maya","action":"task.status_changed","occurred_at":"2026-11-04T09:00:00Z","status":"IN_PROGRESS"}
+{"event_id":"e6","organization_id":"acme","project_id":"website","task_id":"t1","actor_id":"maya","action":"task.status_changed","occurred_at":"2026-11-06T09:00:00Z","status":"DONE"}
+{"event_id":"e7","organization_id":"acme","project_id":"website","task_id":"t2","actor_id":"maya","action":"task.status_changed","occurred_at":"2026-11-08T09:00:00Z","status":"IN_PROGRESS"}
+{"event_id":"e8","organization_id":"acme","project_id":"website","task_id":"t3","actor_id":"liam","action":"task.status_changed","occurred_at":"2026-11-28T09:00:00Z","status":"DONE"}
+{"event_id":"e9","organization_id":"acme","project_id":"website","task_id":"t2","actor_id":"pm","action":"task.assigned","occurred_at":"2026-11-09T09:00:00Z","assignee_id":"liam"}
+{"event_id":"e10","organization_id":"acme","project_id":"tooling","task_id":"t5","actor_id":"pm","action":"task.created","occurred_at":"2026-11-05T09:00:00Z","status":"TODO","assignee_id":"liam","due_date":"2026-11-15"}
+{"event_id":"e11","organization_id":"acme","project_id":"tooling","task_id":"t5","actor_id":"pm","action":"task.deleted","occurred_at":"2026-11-06T09:00:00Z"}
+{"event_id":"e12","organization_id":"globex","project_id":"launch","task_id":"g1","actor_id":"owner","action":"task.created","occurred_at":"2026-11-02T09:00:00Z","status":"TODO","assignee_id":"zoe","due_date":"2026-11-05"}
+{"event_id":"bad1","organization_id":"acme","project_id":"website","task_id":"t9","action":"task.flagged","occurred_at":"2026-11-02T09:00:00Z"}
+{"event_id":"bad2","organization_id":"acme","project_id":"website","task_id":"t9","action":"task.created","occurred_at":"yesterday","status":"TODO"}
+{"event_id":"bad3", "organization_id": "acme"
