@@ -10,15 +10,21 @@ assign work, collaborate and track delivery. Each organization only ever sees it
 
 ```
 Browser ──► Next.js (3000) ──/api/* rewrite──► Express API (4000) ──► PostgreSQL (5432)
-             Server Components call                 │                  Redis (6379, used from A07)
-             the API with the user's cookies        └─ X-API-Key ──► FastAPI analytics (8000)
-                                                                       uses python-package
+   ▲         Server Components call               │   │                (system of record)
+   │         the API with the user's cookies      │   └─ X-API-Key ──► FastAPI analytics (8000)
+   │                                              │                     uses python-package
+   └──── Socket.IO (/api/socket.io, same proxy) ──┤
+                                                  ▼
+                                   Redis (6379): BullMQ queues + analytics cache
+                                                  ▲
+                                   BullMQ workers (notifications, reminders, analytics refresh)
+                                   inside the API process (RUN_WORKER=true) or `npm run worker`
 ```
 
 | Folder | What |
 |---|---|
 | `frontend/` | Next.js App Router + TypeScript + Tailwind, TanStack Query |
-| `backend/` | Express + TypeScript + Prisma (PostgreSQL), Zod validation, pino logs |
+| `backend/` | Express + TypeScript + Prisma (PostgreSQL), Zod validation, pino logs; Socket.IO + BullMQ workers |
 | `analytics-service/` | FastAPI analytics (project health, workload, cycle time, delivery); stateless, API-key protected |
 | `python-package/` | `worksphere_reports`: streaming processor for activity exports (CSV/JSON reports, CLI) |
 | `infra/` | Database init script (later: deployment and backup scripts) |
@@ -42,7 +48,7 @@ cp .env.example .env          # then set JWT_ACCESS_SECRET to a long random stri
 npm install                   # also generates the Prisma client
 npm run db:deploy             # apply migrations
 npm run db:seed               # demo organizations and users
-npm run dev                   # http://localhost:4000
+npm run dev                   # http://localhost:4000 (also runs the background workers)
 
 # 3. Frontend (new terminal)
 cd frontend
@@ -52,6 +58,10 @@ npm run dev                   # http://localhost:3000
 ```
 
 On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp`.
+
+Background jobs need Redis (started by `docker compose`). The API runs the workers itself when `RUN_WORKER=true`
+(the default in `.env.example`). To run them as a separate process instead: set `RUN_WORKER=false` and start
+`npm run worker` in a second terminal.
 
 Python package: see [python-package/README.md](python-package/README.md).
 Analytics service: see [analytics-service/README.md](analytics-service/README.md). Put the same `ANALYTICS_API_KEY`
@@ -86,8 +96,9 @@ Other checks: `npm run typecheck` and (frontend) `npm run lint`.
 
 - Base path `/api/v1`; organization data under `/api/v1/orgs/:orgId/...`
 - Success: `{ "data": ... }`, lists add `"meta": { page, pageSize, total }`
+- Real-time: Socket.IO at `/api/socket.io`, events carry ids only (`activity`, `notification`)
 - Errors: `{ "error": { code, message, details?, requestId } }` — never stack traces
-- Every response carries `X-Request-Id`; `GET /health` (liveness) and `GET /ready` (database check)
+- Every response carries `X-Request-Id`; `GET /health` (liveness) and `GET /ready` (database required → 503 if down; Redis optional → `degraded`)
 
 ## Known limitations
 

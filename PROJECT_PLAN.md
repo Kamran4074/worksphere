@@ -152,7 +152,7 @@ worksphere/
 - Cross-tenant access returns **404** (don't reveal the resource exists).
 - Pagination: `?page=1&pageSize=20` (max 100). Filtering via simple query params (`?status=TODO`).
 - Every request gets an `X-Request-Id` (generated if missing), included in logs and error bodies.
-- Health: `GET /health` (process alive), `GET /ready` (DB + Redis reachable).
+- Health: `GET /health` (process alive), `GET /ready` (DB reachable → 200; Redis down → 200 "degraded"; DB down → 503).
 
 ### 3.4 Authentication
 
@@ -192,8 +192,8 @@ A user can belong to several orgs with a different role in each (many-to-many vi
   Update is `UPDATE ... WHERE id = ? AND organization_id = ? AND version = ?` with `version = version + 1`.
   0 rows updated → **409 CONFLICT** with the current task, so the UI can show "someone else changed this".
 - The task update and its `ActivityLog` row are written **in one transaction** — history is never lost.
-- Notifications: job ID = activity log ID (BullMQ dedupes) **and** DB unique constraint on
-  `(activityId, userId)` — a retried job cannot create a duplicate notification.
+- Notifications: job ID = `activity-<activityLogId>` (BullMQ dedupes) **and** DB unique constraint on
+  `(userId, dedupeKey)` with `dedupeKey = "activity:<id>"` — a retried job cannot create a duplicate notification.
 - Webhooks: `WebhookEvent` table with unique `(provider, eventId)` — duplicates are acknowledged and skipped.
 
 ### 3.8 Hosting — **Render (free tier)** ✅ decided
@@ -233,8 +233,9 @@ A user can belong to several orgs with a different role in each (many-to-many vi
 | Comment | taskId, organizationId, authorId, body | A02 |
 | ActivityLog | organizationId, actorId, entityType, entityId, action, changes (JSON), createdAt | A02 |
 | Attachment | taskId, organizationId, uploaderId, objectKey, fileName, size, mimeType | A08 |
-| Notification | organizationId, userId, activityId, type, readAt — unique (activityId, userId) | A07 |
-| WorkflowRule | organizationId, projectId?, trigger, condition (JSON), action (JSON), enabled | A07 |
+| Notification | organizationId, userId, type, dedupeKey, taskId?, title, readAt — unique (userId, dedupeKey) | A07 |
+| WorkflowRule | organizationId, projectId?, name, toStatus, action (NOTIFY_USER \| ASSIGN_USER), targetUserId, enabled | A07 |
+| FailedJob | queue, jobId — unique (queue, jobId), name, data (JSON), error, attempts, retriedAt | A07 |
 | WebhookEvent | provider, eventId — unique (provider, eventId), processedAt | A08 |
 | AuditEvent | organizationId?, actorId, action, targetType, targetId, ip, createdAt | A04 |
 
@@ -361,11 +362,14 @@ rule types, calendar integration, payments.
 | Payments | Not implemented | Brief requires it only "if plans are included"; WorkSphere has no paid plans |
 | Email | Sandbox (Mailpit local, Mailtrap in production) | Real SMTP protocol; no real delivery |
 | Object storage | MinIO locally, S3-compatible provider in production | Switched by env vars only |
-| Login rate limiting | In-memory store | Resets on restart, per instance; move to Redis store in A07 |
+| Login rate limiting | In-memory store | Resets on restart, per instance; still in-memory after A07 (one API instance on Render) — move to Redis store if scaled out |
 | Access-token revocation | Not immediate | Valid up to 15 min after logout (no deny-list); refresh token is revoked at once |
 | npm audit | Dev-only advisory | Prisma CLI dev dependency (`effect`); not in production image; recheck in A11 |
 | Event timestamps | `timestamp(3)` UTC | Prisma default, not `timestamptz`; always written in UTC |
-| Analytics | Computed per request | No cache until A07; max 50k tasks per request; one shared service key |
+| Analytics | Cached in Redis (15 min), refreshed by a job | Max 50k tasks per request; one shared service key; cache invalidation uses `KEYS` (fine at this scale) |
+| Job enqueue | After commit, no outbox | If Redis is down at that exact moment the notification job is lost (the change itself is saved and logged) |
+| Live notifications | Same-process only | Pushed live when the worker runs inside the API process; a separate `npm run worker` saves them but cannot push (no Socket.IO Redis adapter) |
+| Socket session | Checked at connect | An open socket is not cut when the access token expires; it is cut when the member is removed |
 | Hosting | Render free tier | Services sleep when idle (cold start 30–60 s); worker runs inside API process; Redis non-persistent; free Postgres expires after ~30 days |
 
 ---
@@ -391,7 +395,7 @@ rule types, calendar integration, payments.
 | 04 | Auth & authorization | ✅ Done — ready to submit | assessment-04 |
 | 05 | Python processing | ✅ Done — ready to submit | assessment-05 |
 | 06 | FastAPI analytics | ✅ Done — ready to submit | assessment-06 |
-| 07 | Real-time & jobs | | |
+| 07 | Real-time & jobs | ✅ Done — ready to submit | assessment-07 |
 | 08 | Integrations | | |
 | 09 | Docker & environments | | |
 | 10 | Git & collaboration | | |
@@ -413,3 +417,4 @@ rule types, calendar integration, payments.
 | 2026-12-04 | A04: separate `audit_events` table; refresh reuse grace window 10 s; rate limit per IP+email; CSRF via Origin check (`APP_ORIGINS`) |
 | 2026-12-04 | Rule 8: no AI co-author/attribution lines in commits or PRs; AI may make local commits only |
 | 2026-12-06 | A06: Express → FastAPI via `/v1/analytics/summary`; `analytics:read` = owner, PM, auditor; upstream 4xx → 502, timeout/5xx → 503 |
+| 2026-12-06 | A07: Notification uses `dedupeKey` instead of `(activityId, userId)` (also covers reminders/rules); WorkflowRule uses typed columns instead of JSON; new `failed_jobs` dead-letter table; Socket.IO path `/api/socket.io` with `addTrailingSlash: false` (Next.js proxy); `/ready` = DB required, Redis → degraded |
