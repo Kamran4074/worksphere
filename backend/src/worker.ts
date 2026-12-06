@@ -5,6 +5,7 @@ import { closeQueues } from "./jobs/queues.js";
 import { startWorkers } from "./jobs/worker.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { closeMailer } from "./lib/mailer.js";
 import { closeRedis } from "./lib/redis.js";
 
 const workers = await startWorkers();
@@ -14,6 +15,7 @@ async function shutdown(signal: string) {
   await workers.close();
   await closeQueues();
   await closeRedis();
+  closeMailer();
   await prisma.$disconnect();
   process.exit(0);
 }

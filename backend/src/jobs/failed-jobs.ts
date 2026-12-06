@@ -6,7 +6,15 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { notFound } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 import { prisma } from "../lib/prisma.js";
+import { REDACTED } from "./processors/email.js";
 import { type QueueName, QUEUES, getQueue } from "./queues.js";
+
+/** Secrets never go into PostgreSQL: an invitation email job carries the one-time token. */
+const SECRET_KEYS = new Set(["token"]);
+function redact(data: unknown): Prisma.InputJsonValue {
+  if (!data || typeof data !== "object") return (data ?? {}) as Prisma.InputJsonValue;
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, SECRET_KEYS.has(k) ? REDACTED : v])) as Prisma.InputJsonValue;
+}
 
 /** Called from the worker's "failed" event. Records the job only after its LAST attempt. */
 export async function recordIfFinalFailure(queue: QueueName, job: Job | undefined, error: Error) {
@@ -14,7 +22,7 @@ export async function recordIfFinalFailure(queue: QueueName, job: Job | undefine
   const attempts = job.opts.attempts ?? 1;
   if (job.attemptsMade < attempts) return; // BullMQ will retry it
 
-  const row = { name: job.name, data: (job.data ?? {}) as Prisma.InputJsonValue, error: error.message.slice(0, 2000), attempts: job.attemptsMade };
+  const row = { name: job.name, data: redact(job.data), error: error.message.slice(0, 2000), attempts: job.attemptsMade };
   await prisma.failedJob.upsert({
     where: { queue_jobId: { queue, jobId: job.id } },
     create: { queue, jobId: job.id, ...row },

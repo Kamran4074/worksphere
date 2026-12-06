@@ -5,11 +5,13 @@ import { type JobsOptions, Queue } from "bullmq";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
 import { createRedis } from "../lib/redis.js";
+import type { EmailJob } from "./processors/email.js";
 
 export const QUEUES = {
   notifications: "notifications",
   reminders: "reminders",
   analytics: "analytics-refresh",
+  email: "email",
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -63,4 +65,14 @@ export function enqueueAnalyticsRefresh(organizationId: string, projectId: strin
       { jobId: `analytics-${projectId}`, delay: 5000, removeOnComplete: true, attempts: 3 },
     ),
   );
+}
+
+/**
+ * One email job per invitation / notification; the job id makes a duplicate enqueue a no-op.
+ * Completed email jobs are removed at once: invitation jobs carry the one-time token, which should not
+ * stay in Redis longer than needed. (Already-sent rows are skipped by the processor, not by the job id.)
+ */
+export function enqueueEmail(job: EmailJob) {
+  const jobId = job.kind === "invitation" ? `invitation-${job.invitationId}` : `notification-${job.notificationId}`;
+  safely("email", () => getQueue(QUEUES.email).add(job.kind, job, { jobId, removeOnComplete: true }));
 }

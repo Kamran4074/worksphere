@@ -8,6 +8,7 @@ import { logger } from "../lib/logger.js";
 import { createRedis } from "../lib/redis.js";
 import { recordIfFinalFailure } from "./failed-jobs.js";
 import { processAnalyticsRefresh } from "./processors/analytics-refresh.js";
+import { type EmailJob, processEmail } from "./processors/email.js";
 import { processActivity } from "./processors/notifications.js";
 import { processDueReminders } from "./processors/reminders.js";
 import { type QueueName, QUEUES, getQueue } from "./queues.js";
@@ -16,6 +17,7 @@ export const processors: Record<QueueName, Processor> = {
   [QUEUES.notifications]: (job: Job<{ activityId: string }>) => processActivity(job.data.activityId),
   [QUEUES.reminders]: () => processDueReminders(),
   [QUEUES.analytics]: (job: Job<{ organizationId: string; projectId: string }>) => processAnalyticsRefresh(job.data),
+  [QUEUES.email]: (job: Job<EmailJob>) => processEmail(job.data),
 };
 
 export function startWorker(name: QueueName, processor: Processor = processors[name], concurrency = 5) {
