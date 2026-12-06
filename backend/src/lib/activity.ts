@@ -3,7 +3,7 @@
 import type { Prisma } from "../generated/prisma/client.js";
 import type { OrgContext } from "./context.js";
 
-export type EntityType = "organization" | "membership" | "invitation" | "team" | "project" | "milestone" | "task" | "comment";
+export type EntityType = "organization" | "membership" | "invitation" | "team" | "project" | "milestone" | "task" | "comment" | "attachment";
 
 export interface ActivityInput {
   entityType: EntityType;
