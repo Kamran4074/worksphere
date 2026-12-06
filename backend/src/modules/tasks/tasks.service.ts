@@ -4,7 +4,7 @@ import type { OrgContext } from "../../lib/context.js";
 import { AppError, badRequest, forbidden, notFound } from "../../lib/errors.js";
 import { pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { prisma } from "../../lib/prisma.js";
-import { MANAGERS } from "../../lib/roles.js";
+import { isManager } from "../../lib/permissions.js";
 import { milestonesRepository } from "../milestones/milestones.repository.js";
 import { projectsService } from "../projects/projects.service.js";
 import { tasksRepository } from "./tasks.repository.js";
@@ -16,7 +16,7 @@ const fieldError = (field: string, message: string) => badRequest("Invalid reque
 
 /** Managers can change any task; members only tasks assigned to them or created by them. */
 function assertCanModify(ctx: OrgContext, task: Task) {
-  if (MANAGERS.includes(ctx.role)) return;
+  if (isManager(ctx.role)) return;
   if (ctx.role === "MEMBER" && (task.assigneeId === ctx.userId || task.createdById === ctx.userId)) return;
   throw forbidden("You can only change tasks assigned to you or created by you");
 }

@@ -7,6 +7,7 @@ import type { OrgContext } from "../../lib/context.js";
 import { AppError, badRequest, conflict, notFound, unauthenticated } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { generateRefreshToken as generateToken, hashToken } from "../auth/tokens.js";
+import { audit } from "../audit/audit.service.js";
 import { invitationsRepository } from "./invitations.repository.js";
 import type { AcceptInvitationInput, CreateInvitationInput } from "./invitations.schema.js";
 
@@ -50,6 +51,10 @@ export const invitationsService = {
         action: "invitation.created",
         changes: { email: input.email, role: input.role },
       });
+      await audit.record(
+        { action: "invitation.created", organizationId: ctx.organizationId, actorId: ctx.userId, targetType: "invitation", targetId: created.id, metadata: { email: input.email, role: input.role } },
+        tx,
+      );
       return created;
     });
 
@@ -68,6 +73,10 @@ export const invitationsService = {
         action: "invitation.revoked",
         changes: { email: invitation.email },
       });
+      await audit.record(
+        { action: "invitation.revoked", organizationId: ctx.organizationId, actorId: ctx.userId, targetType: "invitation", targetId: invitation.id },
+        tx,
+      );
     });
   },
 
@@ -120,6 +129,10 @@ export const invitationsService = {
         tx,
         { organizationId: invitation.organizationId, userId },
         { entityType: "membership", entityId: membership.id, action: "invitation.accepted", changes: { role: invitation.role } },
+      );
+      await audit.record(
+        { action: "invitation.accepted", organizationId: invitation.organizationId, actorId: userId, targetType: "invitation", targetId: invitation.id, metadata: { role: invitation.role } },
+        tx,
       );
 
       return { userId, newSession, organizationId: invitation.organizationId, organizationName: invitation.organization.name };

@@ -25,10 +25,19 @@ export const authRepository = {
     return tx.refreshToken.create({ data });
   },
 
-  findActiveRefreshToken(tokenHash: string) {
-    return prisma.refreshToken.findFirst({
-      where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
-    });
+  /** Any refresh token with this hash — active, revoked or expired (needed for reuse detection). */
+  findRefreshTokenByHash(tokenHash: string) {
+    return prisma.refreshToken.findUnique({ where: { tokenHash } });
+  },
+
+  /** Revokes every still-active token of a login "family" (all rotations of one sign-in). */
+  revokeFamily(familyId: string) {
+    return prisma.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
+  },
+
+  /** Signs the user out everywhere. */
+  revokeAllForUser(userId: string) {
+    return prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
   },
 
   /**

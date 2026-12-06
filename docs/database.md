@@ -25,6 +25,8 @@ erDiagram
     USERS ||--o{ COMMENTS : writes
     ORGANIZATIONS ||--o{ ACTIVITY_LOGS : records
     USERS |o--o{ ACTIVITY_LOGS : "acted"
+    ORGANIZATIONS |o--o{ AUDIT_EVENTS : "security events"
+    USERS |o--o{ AUDIT_EVENTS : "actor"
 
     USERS {
         uuid id PK
@@ -49,8 +51,8 @@ erDiagram
         uuid user_id FK
         text token_hash UK
         uuid family_id
-        timestamptz expires_at
-        timestamptz revoked_at
+        timestamp expires_at
+        timestamp revoked_at
     }
     INVITATIONS {
         uuid id PK
@@ -58,9 +60,9 @@ erDiagram
         text email
         enum role
         text token_hash UK
-        timestamptz expires_at
-        timestamptz accepted_at
-        timestamptz revoked_at
+        timestamp expires_at
+        timestamp accepted_at
+        timestamp revoked_at
     }
     TEAMS {
         uuid id PK
@@ -98,7 +100,7 @@ erDiagram
         enum status
         enum priority
         date due_date
-        timestamptz completed_at
+        timestamp completed_at
         int version "optimistic lock"
     }
     COMMENTS {
@@ -116,6 +118,16 @@ erDiagram
         uuid entity_id
         text action
         jsonb changes
+    }
+    AUDIT_EVENTS {
+        uuid id PK
+        uuid organization_id FK "nullable"
+        uuid actor_id FK "nullable, SET NULL"
+        text action
+        text target_type
+        text target_id
+        text ip
+        jsonb metadata
     }
 ```
 
@@ -138,10 +150,11 @@ erDiagram
 | **Memberships** as the user↔organization join table carrying the role | A user can belong to many organizations with a different role in each. |
 | **Subtasks in `tasks`** (`parent_task_id`) | One model and API; depth limited to one level by the service; self-parent blocked by a CHECK. |
 | **`version` column on tasks** | Optimistic concurrency control: `UPDATE … WHERE id = ? AND version = ?`. |
+| **Separate `audit_events` table (A04)** | Security events (logins, failed logins, refresh-token reuse, role changes, denied access) differ from business history: they may have no organization or no user (unknown email), and the actor is `SET NULL` on user deletion so the trail survives. |
 | **Append-only `activity_logs` with JSONB `changes`** | One generic history table for every entity; `{field: {from, to}}` is easy to render and to audit. Written in the same transaction as the change. |
 | **Tokens stored as SHA-256 hashes** (refresh tokens, invitations) | A database leak does not leak usable tokens. |
 | **Lowercase emails (CHECK)** | Makes the unique index effectively case-insensitive without the `citext` extension. |
-| **Dates as `DATE`, events as `timestamptz`** | Due dates have no time zone; events do. |
+| **Dates as `DATE`, events as `timestamp(3)` in UTC** | Due dates have no time zone. Event times are Prisma's default `timestamp(3) without time zone`; the server and Prisma always write UTC, so values are unambiguous. Switching to `timestamptz` (`@db.Timestamptz`) is a possible later migration. |
 | **Enums for status/role/priority** | Invalid values are impossible; the set is small and stable. |
 
 ## Constraints enforced by PostgreSQL
@@ -203,6 +216,7 @@ row locks above, it is enough for these cases and avoids serialization-failure r
 | `20261204160000_tenant_composite_keys` | composite tenant FKs + `(id, organization_id)` unique keys |
 | `20261204160100_integrity_constraints` | CHECK constraints, partial unique invitation index |
 | `20261204160200_task_list_partial_index` | replace task-list index after measuring |
+| `20261204170000_audit_events` | security audit trail (A04), indexed by org/actor/action + time |
 
 Commands: `npm run db:migrate` (create, dev) · `npm run db:deploy` (apply, CI/production) · `npm run db:seed`.
 Migrations are never edited after being committed; changes are new migrations.

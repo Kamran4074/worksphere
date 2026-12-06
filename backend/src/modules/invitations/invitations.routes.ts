@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { optionalAuthenticate } from "../../middleware/authenticate.js";
-import { requireRole } from "../../middleware/tenant.js";
+import { requirePermission } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validate.js";
 import { invitationsController } from "./invitations.controller.js";
 import { acceptInvitationSchema, createInvitationSchema } from "./invitations.schema.js";
@@ -8,7 +8,7 @@ import { acceptInvitationSchema, createInvitationSchema } from "./invitations.sc
 // /api/v1/orgs/:orgId/invitations — owner only.
 export const invitationsRouter = Router({ mergeParams: true });
 
-invitationsRouter.use(requireRole("OWNER"));
+invitationsRouter.use(requirePermission("invitation:manage"));
 invitationsRouter.get("/", invitationsController.list);
 invitationsRouter.post("/", validate(createInvitationSchema), invitationsController.create);
 invitationsRouter.delete("/:invitationId", invitationsController.revoke);

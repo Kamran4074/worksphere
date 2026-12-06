@@ -4,6 +4,7 @@ import type { OrgContext } from "../../lib/context.js";
 import { AppError, notFound } from "../../lib/errors.js";
 import { type Pagination, pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { prisma } from "../../lib/prisma.js";
+import { audit } from "../audit/audit.service.js";
 import { organizationsRepository } from "./organizations.repository.js";
 import type { UpdateOrganizationInput } from "./organizations.schema.js";
 
@@ -67,6 +68,17 @@ export const organizationsService = {
         action: "membership.role_changed",
         changes: { userId: membership.userId, role: { from: membership.role, to: role } },
       });
+      await audit.record(
+        {
+          action: "membership.role_changed",
+          organizationId: ctx.organizationId,
+          actorId: ctx.userId,
+          targetType: "user",
+          targetId: membership.userId,
+          metadata: { from: membership.role, to: role },
+        },
+        tx,
+      );
       return updated;
     });
   },
@@ -88,6 +100,17 @@ export const organizationsService = {
         action: "membership.removed",
         changes: { userId: membership.userId, role: membership.role },
       });
+      await audit.record(
+        {
+          action: "membership.removed",
+          organizationId: ctx.organizationId,
+          actorId: ctx.userId,
+          targetType: "user",
+          targetId: membership.userId,
+          metadata: { role: membership.role },
+        },
+        tx,
+      );
     });
   },
 };

@@ -39,14 +39,21 @@ async function parse<T>(res: Response): Promise<T> {
   return json as T;
 }
 
-/** Asks the API for a new access token using the refresh cookie. Returns true on success. */
-export async function refreshSession(): Promise<boolean> {
-  try {
-    const res = await send("/auth/refresh", { method: "POST" });
-    return res.ok;
-  } catch {
-    return false;
-  }
+let refreshInFlight: Promise<boolean> | null = null;
+
+/**
+ * Asks the API for a new access token using the refresh cookie. Returns true on success.
+ * Single-flight: if several requests get 401 at the same time, they all wait for ONE refresh call.
+ * (Sending the same refresh token twice would look like token theft to the server.)
+ */
+export function refreshSession(): Promise<boolean> {
+  refreshInFlight ??= send("/auth/refresh", { method: "POST" })
+    .then((res) => res.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
 }
 
 /**

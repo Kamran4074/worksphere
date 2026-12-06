@@ -17,12 +17,15 @@
    - AI assistant: writes the code for the current assessment, explains it, gives suggested commit messages,
      writes the assessment report and demo script.
    - Me: review the code, run it locally, commit, push, open/merge the PR, tag, record the video, submit.
-   - The AI assistant does **not** commit or push.
+   - The AI assistant may create **local** commits on the assessment branch when asked; it never pushes, merges or tags.
 4. **No surprise changes.** No new libraries, folders or patterns outside this plan without discussing first.
 5. **Honesty.** Anything mocked, sandboxed or incomplete is listed in §9 *Known limitations* and in that
    assessment's report. Never present a mock as a production integration.
 6. **No secrets in Git.** Only `.env.example` with placeholder values is committed. `.env` is git-ignored.
 7. **Every assessment ends with evidence:** tests passing, report (PDF), demo video, git tag.
+8. **No AI attribution in Git.** Commit messages and PR descriptions must **never** contain
+   `Co-Authored-By: Claude …`, "Generated with Claude Code" or any other AI co-author/attribution line.
+   Commits show only me as author. (History was rewritten on 2026-12-04 to remove such lines.)
 
 ---
 
@@ -358,6 +361,10 @@ rule types, calendar integration, payments.
 | Payments | Not implemented | Brief requires it only "if plans are included"; WorkSphere has no paid plans |
 | Email | Sandbox (Mailpit local, Mailtrap in production) | Real SMTP protocol; no real delivery |
 | Object storage | MinIO locally, S3-compatible provider in production | Switched by env vars only |
+| Login rate limiting | In-memory store | Resets on restart, per instance; move to Redis store in A07 |
+| Access-token revocation | Not immediate | Valid up to 15 min after logout (no deny-list); refresh token is revoked at once |
+| npm audit | Dev-only advisory | Prisma CLI dev dependency (`effect`); not in production image; recheck in A11 |
+| Event timestamps | `timestamp(3)` UTC | Prisma default, not `timestamptz`; always written in UTC |
 | Hosting | Render free tier | Services sleep when idle (cold start 30–60 s); worker runs inside API process; Redis non-persistent; free Postgres expires after ~30 days |
 
 ---
@@ -380,7 +387,7 @@ rule types, calendar integration, payments.
 | 01 | Frontend architecture | ✅ Done — ready to submit | assessment-01 |
 | 02 | Express core API | ✅ Done — ready to submit | assessment-02 |
 | 03 | PostgreSQL data model | ✅ Done — ready to submit | assessment-03 |
-| 04 | Auth & authorization | | |
+| 04 | Auth & authorization | ✅ Done — ready to submit | assessment-04 |
 | 05 | Python processing | | |
 | 06 | FastAPI analytics | | |
 | 07 | Real-time & jobs | | |
@@ -402,3 +409,5 @@ rule types, calendar integration, payments.
 | 2026-12-01 | Initial plan agreed |
 | 2026-12-01 | Hosting decided: Render free tier |
 | 2026-12-04 | Backend tests use Vitest (not Jest); members page open to owner + PM; `/forbidden` instead of `/403` |
+| 2026-12-04 | A04: separate `audit_events` table; refresh reuse grace window 10 s; rate limit per IP+email; CSRF via Origin check (`APP_ORIGINS`) |
+| 2026-12-04 | Rule 8: no AI co-author/attribution lines in commits or PRs; AI may make local commits only |

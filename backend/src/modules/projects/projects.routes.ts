@@ -1,6 +1,5 @@
 import { Router } from "express";
-import { CONTRIBUTORS, MANAGERS } from "../../lib/roles.js";
-import { requireRole } from "../../middleware/tenant.js";
+import { requirePermission } from "../../middleware/tenant.js";
 import { validate } from "../../middleware/validate.js";
 import { milestonesController } from "../milestones/milestones.controller.js";
 import { createMilestoneSchema } from "../milestones/milestones.schema.js";
@@ -12,14 +11,14 @@ import { createProjectSchema, listProjectsQuery, updateProjectSchema } from "./p
 // /api/v1/orgs/:orgId/projects/...
 export const projectsRouter = Router({ mergeParams: true });
 
-projectsRouter.get("/", validate(listProjectsQuery, "query"), projectsController.list);
-projectsRouter.post("/", requireRole(...MANAGERS), validate(createProjectSchema), projectsController.create);
-projectsRouter.get("/:projectId", projectsController.get);
-projectsRouter.patch("/:projectId", requireRole(...MANAGERS), validate(updateProjectSchema), projectsController.update);
-projectsRouter.delete("/:projectId", requireRole("OWNER"), projectsController.remove);
+projectsRouter.get("/", requirePermission("project:read"), validate(listProjectsQuery, "query"), projectsController.list);
+projectsRouter.post("/", requirePermission("project:create"), validate(createProjectSchema), projectsController.create);
+projectsRouter.get("/:projectId", requirePermission("project:read"), projectsController.get);
+projectsRouter.patch("/:projectId", requirePermission("project:update"), validate(updateProjectSchema), projectsController.update);
+projectsRouter.delete("/:projectId", requirePermission("project:delete"), projectsController.remove);
 
-projectsRouter.get("/:projectId/milestones", milestonesController.listByProject);
-projectsRouter.post("/:projectId/milestones", requireRole(...MANAGERS), validate(createMilestoneSchema), milestonesController.create);
+projectsRouter.get("/:projectId/milestones", requirePermission("project:read"), milestonesController.listByProject);
+projectsRouter.post("/:projectId/milestones", requirePermission("milestone:manage"), validate(createMilestoneSchema), milestonesController.create);
 
-projectsRouter.get("/:projectId/tasks", validate(listTasksQuery, "query"), tasksController.list);
-projectsRouter.post("/:projectId/tasks", requireRole(...CONTRIBUTORS), validate(createTaskSchema), tasksController.create);
+projectsRouter.get("/:projectId/tasks", requirePermission("task:read"), validate(listTasksQuery, "query"), tasksController.list);
+projectsRouter.post("/:projectId/tasks", requirePermission("task:create"), validate(createTaskSchema), tasksController.create);
