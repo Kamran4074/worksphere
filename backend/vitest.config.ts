@@ -18,6 +18,10 @@ export default defineConfig({
       // Tests log in many times; the dedicated rate-limit test builds an app with a low limit.
       LOGIN_RATE_LIMIT_MAX: "100000",
       AUTH_RATE_LIMIT_MAX: "100000",
+      // analytics.test.ts starts a fake analytics service on this port.
+      ANALYTICS_URL: "http://127.0.0.1:18765",
+      ANALYTICS_API_KEY: "test-analytics-key-that-is-long-enough-123",
+      ANALYTICS_TIMEOUT_MS: "500",
     },
   },
 });
