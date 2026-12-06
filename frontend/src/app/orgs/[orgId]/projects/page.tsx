@@ -1,17 +1,18 @@
-import { EmptyState, PageHeader } from "@/components/ui/States";
+import { ProjectsList } from "@/components/projects/ProjectsList";
+import { PageHeader } from "@/components/ui/States";
 import { requireOrgAccess } from "@/lib/session";
+import { canManageProjects } from "@/lib/types";
 
 export const metadata = { title: "Projects" };
 
-// Placeholder until the Projects API exists (Assessment 02). Listed in Known limitations.
 export default async function ProjectsPage({ params }: PageProps<"/orgs/[orgId]/projects">) {
   const { orgId } = await params;
-  await requireOrgAccess(orgId, "projects");
+  const { membership } = await requireOrgAccess(orgId, "projects");
 
   return (
     <>
-      <PageHeader title="Projects" />
-      <EmptyState title="No projects yet" description="Project management is added in the next milestone." />
+      <PageHeader title="Projects" description={`Projects in ${membership.organizationName}.`} />
+      <ProjectsList orgId={orgId} canCreate={canManageProjects(membership.role)} />
     </>
   );
 }

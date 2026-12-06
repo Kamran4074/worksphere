@@ -27,6 +27,11 @@ erDiagram
     USERS |o--o{ ACTIVITY_LOGS : "acted"
     ORGANIZATIONS |o--o{ AUDIT_EVENTS : "security events"
     USERS |o--o{ AUDIT_EVENTS : "actor"
+    ORGANIZATIONS ||--o{ NOTIFICATIONS : has
+    USERS ||--o{ NOTIFICATIONS : receives
+    ORGANIZATIONS ||--o{ WORKFLOW_RULES : has
+    PROJECTS |o--o{ WORKFLOW_RULES : "scoped to"
+    USERS ||--o{ WORKFLOW_RULES : "target"
 
     USERS {
         uuid id PK
@@ -129,7 +134,40 @@ erDiagram
         text ip
         jsonb metadata
     }
+    NOTIFICATIONS {
+        uuid id PK
+        uuid organization_id FK
+        uuid user_id FK
+        enum type
+        text dedupe_key "UK with user_id"
+        uuid task_id "nullable, no FK"
+        text title
+        timestamp read_at "nullable"
+    }
+    WORKFLOW_RULES {
+        uuid id PK
+        uuid organization_id FK
+        uuid project_id FK "nullable, composite with org"
+        text name
+        enum to_status
+        enum action "NOTIFY_USER | ASSIGN_USER"
+        uuid target_user_id FK
+        bool enabled
+    }
+    FAILED_JOBS {
+        uuid id PK
+        text queue "UK with job_id"
+        text job_id
+        text name
+        jsonb data
+        text error
+        int attempts
+        timestamp retried_at "nullable"
+    }
 ```
+
+`failed_jobs` is platform-level (no organization): it is the dead-letter list for the background jobs, visible
+only to platform administrators.
 
 ## Data ownership
 
@@ -172,6 +210,9 @@ erDiagram
 | `*_not_blank_chk` | No blank titles, names or comments |
 | `invitations_single_outcome_chk` | Not both accepted and revoked |
 | `refresh_tokens_expiry_chk` · `invitations_expiry_chk` | Expiry after creation |
+| `notifications_user_id_dedupe_key_key` (unique) | A retried or duplicated job cannot create the same notification twice (A07) |
+| `failed_jobs_queue_job_id_key` (unique) | One dead-letter row per job, even if it fails again after a retry (A07) |
+| Composite FK `workflow_rules (project_id, organization_id)` | A rule can only target a project of its own organization (A07) |
 
 These are in raw SQL (`migrations/20261204160100_integrity_constraints`) because Prisma's schema language cannot
 express CHECK constraints or partial indexes. `prisma migrate diff` confirms Prisma leaves them alone (no drift).
@@ -217,6 +258,7 @@ row locks above, it is enough for these cases and avoids serialization-failure r
 | `20261204160100_integrity_constraints` | CHECK constraints, partial unique invitation index |
 | `20261204160200_task_list_partial_index` | replace task-list index after measuring |
 | `20261204170000_audit_events` | security audit trail (A04), indexed by org/actor/action + time |
+| `20261206120000_notifications_workflow_failed_jobs` | notifications (dedupe key), workflow rules, failed-job dead-letter list (A07) |
 
 Commands: `npm run db:migrate` (create, dev) · `npm run db:deploy` (apply, CI/production) · `npm run db:seed`.
 Migrations are never edited after being committed; changes are new migrations.

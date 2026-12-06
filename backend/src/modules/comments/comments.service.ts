@@ -1,3 +1,4 @@
+import { publishActivity } from "../../jobs/publish.js";
 import { recordActivity } from "../../lib/activity.js";
 import type { OrgContext } from "../../lib/context.js";
 import { forbidden, notFound } from "../../lib/errors.js";
@@ -22,19 +23,21 @@ export const commentsService = {
 
   async create(ctx: OrgContext, taskId: string, body: string) {
     const task = await taskOrThrow(ctx, taskId);
-    return prisma.$transaction(async (tx) => {
+    const { comment, activity } = await prisma.$transaction(async (tx) => {
       const comment = await commentsRepository.create(
         { organizationId: ctx.organizationId, taskId: task.id, authorId: ctx.userId, body },
         tx,
       );
-      await recordActivity(tx, ctx, {
+      const activity = await recordActivity(tx, ctx, {
         entityType: "comment",
         entityId: comment.id,
         action: "comment.created",
         changes: { taskId: task.id },
       });
-      return comment;
+      return { comment, activity };
     });
+    publishActivity(activity, { projectId: task.projectId, taskId: task.id });
+    return comment;
   },
 
   /** Only the author can edit their comment. */

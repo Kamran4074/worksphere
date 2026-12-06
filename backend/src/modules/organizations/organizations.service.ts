@@ -4,6 +4,7 @@ import type { OrgContext } from "../../lib/context.js";
 import { AppError, notFound } from "../../lib/errors.js";
 import { type Pagination, pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { prisma } from "../../lib/prisma.js";
+import { realtime } from "../../realtime/socket.js";
 import { audit } from "../audit/audit.service.js";
 import { organizationsRepository } from "./organizations.repository.js";
 import type { UpdateOrganizationInput } from "./organizations.schema.js";
@@ -84,7 +85,7 @@ export const organizationsService = {
   },
 
   async removeMember(ctx: OrgContext, membershipId: string) {
-    await prisma.$transaction(async (tx) => {
+    const removedUserId = await prisma.$transaction(async (tx) => {
       await organizationsRepository.lock(ctx.organizationId, tx);
       const membership = await organizationsRepository.findMembership(ctx.organizationId, membershipId, tx);
       if (!membership) throw notFound("Member not found");
@@ -111,6 +112,9 @@ export const organizationsService = {
         },
         tx,
       );
+      return membership.userId;
     });
+    // Drop the removed user's live connections so they stop receiving this organization's events.
+    realtime.disconnectUser(removedUserId);
   },
 };

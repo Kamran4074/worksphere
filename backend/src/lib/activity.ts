@@ -12,7 +12,10 @@ export interface ActivityInput {
   changes?: Record<string, unknown>;
 }
 
-export function recordActivity(tx: Prisma.TransactionClient, ctx: Pick<OrgContext, "organizationId" | "userId">, input: ActivityInput) {
+/** Who made the change. `userId: null` = the system (e.g. a workflow rule). */
+export type ActivityActor = Pick<OrgContext, "organizationId"> & { userId: string | null };
+
+export function recordActivity(tx: Prisma.TransactionClient, ctx: ActivityActor, input: ActivityInput) {
   return tx.activityLog.create({
     data: {
       organizationId: ctx.organizationId,

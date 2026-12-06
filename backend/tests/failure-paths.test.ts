@@ -30,6 +30,17 @@ describe("health endpoints", () => {
     expect(res.body.checks.database).toBe("down");
     expect(JSON.stringify(res.body)).not.toContain("ECONNREFUSED");
   });
+
+  it("GET /ready reports 'degraded' (200) when only Redis is down: the API still works without jobs/cache", async () => {
+    const redisModule = await import("../src/lib/redis.js");
+    await redisModule.pingRedis(); // make sure the shared connection is up, then simulate a failure
+    vi.spyOn(redisModule.redis(), "ping").mockRejectedValueOnce(new Error("Connection is closed."));
+
+    const res = await request(app).get("/ready");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: "degraded", checks: { database: "ok", redis: "down" } });
+  });
 });
 
 describe("unexpected errors", () => {

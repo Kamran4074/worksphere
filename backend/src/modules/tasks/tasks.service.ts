@@ -1,4 +1,5 @@
 import type { Prisma, Task } from "../../generated/prisma/client.js";
+import { publishActivity } from "../../jobs/publish.js";
 import { diff, recordActivity } from "../../lib/activity.js";
 import type { OrgContext } from "../../lib/context.js";
 import { AppError, badRequest, forbidden, notFound } from "../../lib/errors.js";
@@ -61,7 +62,7 @@ export const tasksService = {
   async create(ctx: OrgContext, projectId: string, input: CreateTaskInput) {
     const project = await projectsService.getOrThrow(ctx, projectId);
 
-    return prisma.$transaction(async (tx) => {
+    const { task, activity } = await prisma.$transaction(async (tx) => {
       if (input.parentTaskId) {
         const parent = await tasksRepository.findById(ctx.organizationId, input.parentTaskId, tx);
         if (!parent || parent.projectId !== project.id) throw fieldError("parentTaskId", "Parent task must be in the same project");
@@ -74,14 +75,17 @@ export const tasksService = {
         { ...input, organizationId: ctx.organizationId, projectId: project.id, createdById: ctx.userId },
         tx,
       );
-      await recordActivity(tx, ctx, {
+      const activity = await recordActivity(tx, ctx, {
         entityType: "task",
         entityId: task.id,
         action: input.parentTaskId ? "subtask.created" : "task.created",
         changes: { title: task.title, projectId: project.id, parentTaskId: task.parentTaskId, assigneeId: task.assigneeId },
       });
-      return task;
+      return { task, activity };
     });
+    // After commit: live update, notification job, analytics refresh.
+    publishActivity(activity, { projectId: task.projectId, taskId: task.id, version: task.version });
+    return task;
   },
 
   /**
@@ -91,10 +95,10 @@ export const tasksService = {
    *  3. The loser gets 409 CONFLICT with the current task, so nothing is silently overwritten.
    *  4. The change and its activity row are saved in the same transaction.
    */
-  update(ctx: OrgContext, taskId: string, input: UpdateTaskInput) {
+  async update(ctx: OrgContext, taskId: string, input: UpdateTaskInput) {
     const { version, ...patch } = input;
 
-    return prisma.$transaction(async (tx) => {
+    const { detail, activity } = await prisma.$transaction(async (tx) => {
       const task = await tasksRepository.findById(ctx.organizationId, taskId, tx);
       if (!task) throw notFound("Task not found");
       assertCanModify(ctx, task);
@@ -110,7 +114,9 @@ export const tasksService = {
       if (patch.milestoneId !== undefined) await assertMilestoneInProject(ctx, patch.milestoneId, task.projectId, tx);
 
       const changes = diff(task, patch);
-      if (Object.keys(changes).length === 0) return tasksRepository.findDetail(ctx.organizationId, task.id, tx);
+      if (Object.keys(changes).length === 0) {
+        return { detail: await tasksRepository.findDetail(ctx.organizationId, task.id, tx), activity: null };
+      }
 
       const completedAt =
         patch.status === undefined ? undefined : patch.status === "DONE" ? new Date() : null;
@@ -127,27 +133,31 @@ export const tasksService = {
         throw new TaskConflictError(await tasksRepository.findDetail(ctx.organizationId, task.id, tx));
       }
 
-      await recordActivity(tx, ctx, {
+      const activity = await recordActivity(tx, ctx, {
         entityType: "task",
         entityId: task.id,
         action: changes.status ? "task.status_changed" : "task.updated",
         changes: { ...changes, version: { from: version, to: version + 1 } },
       });
-      return tasksRepository.findDetail(ctx.organizationId, task.id, tx);
+      return { detail: await tasksRepository.findDetail(ctx.organizationId, task.id, tx), activity };
     });
+    if (activity && detail) publishActivity(activity, { projectId: detail.projectId, taskId: detail.id, version: detail.version });
+    return detail;
   },
 
   async remove(ctx: OrgContext, taskId: string) {
-    await prisma.$transaction(async (tx) => {
+    const { task, activity } = await prisma.$transaction(async (tx) => {
       const task = await tasksRepository.findById(ctx.organizationId, taskId, tx);
       if (!task) throw notFound("Task not found");
       await tasksRepository.delete(task.id, tx);
-      await recordActivity(tx, ctx, {
+      const activity = await recordActivity(tx, ctx, {
         entityType: "task",
         entityId: task.id,
         action: "task.deleted",
         changes: { title: task.title, projectId: task.projectId },
       });
+      return { task, activity };
     });
+    publishActivity(activity, { projectId: task.projectId, taskId: task.id });
   },
 };

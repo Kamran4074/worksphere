@@ -31,16 +31,19 @@ model User {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  memberships     Membership[]
-  refreshTokens   RefreshToken[]
-  invitationsSent Invitation[]   @relation("InvitedBy")
-  teamMemberships TeamMember[]
-  projectsCreated Project[]      @relation("ProjectCreatedBy")
-  tasksAssigned   Task[]         @relation("TaskAssignee")
-  tasksCreated    Task[]         @relation("TaskCreatedBy")
-  comments        Comment[]
-  activities      ActivityLog[]
-  auditEvents     AuditEvent[]
+  memberships           Membership[]
+  refreshTokens         RefreshToken[]
+  invitationsSent       Invitation[]   @relation("InvitedBy")
+  teamMemberships       TeamMember[]
+  projectsCreated       Project[]      @relation("ProjectCreatedBy")
+  tasksAssigned         Task[]         @relation("TaskAssignee")
+  tasksCreated          Task[]         @relation("TaskCreatedBy")
+  comments              Comment[]
+  activities            ActivityLog[]
+  auditEvents           AuditEvent[]
+  notifications         Notification[]
+  workflowRulesCreated  WorkflowRule[] @relation("WorkflowRuleCreatedBy")
+  workflowRulesTargeted WorkflowRule[] @relation("WorkflowRuleTarget")
 
   @@map("users")
 }
@@ -52,15 +55,17 @@ model Organization {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  memberships Membership[]
-  invitations Invitation[]
-  teams       Team[]
-  projects    Project[]
-  milestones  Milestone[]
-  tasks       Task[]
-  comments    Comment[]
-  activities  ActivityLog[]
-  auditEvents AuditEvent[]
+  memberships   Membership[]
+  invitations   Invitation[]
+  teams         Team[]
+  projects      Project[]
+  milestones    Milestone[]
+  tasks         Task[]
+  comments      Comment[]
+  activities    ActivityLog[]
+  auditEvents   AuditEvent[]
+  notifications Notification[]
+  workflowRules WorkflowRule[]
 
   @@map("organizations")
 }
@@ -189,10 +194,11 @@ model Project {
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy    User         @relation("ProjectCreatedBy", fields: [createdById], references: [id])
-  milestones   Milestone[]
-  tasks        Task[]
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy     User           @relation("ProjectCreatedBy", fields: [createdById], references: [id])
+  milestones    Milestone[]
+  tasks         Task[]
+  workflowRules WorkflowRule[]
 
   /// Lets child tables reference (id, organization_id) so a child can never point to another tenant's project.
   @@unique([id, organizationId])
@@ -322,4 +328,84 @@ model AuditEvent {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@map("audit_events")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Assessment 07: notifications, workflow automation, dead-letter record of failed jobs
+// ---------------------------------------------------------------------------------------------
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_STATUS_CHANGED
+  COMMENT_ADDED
+  TASK_DUE_SOON
+  WORKFLOW
+}
+
+model Notification {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  type           NotificationType
+  /// What caused it, e.g. "activity:<id>" or "due:<taskId>:<date>". Unique per user, so a retried
+  /// or duplicated job can never create the same notification twice.
+  dedupeKey      String           @map("dedupe_key")
+  taskId         String?          @map("task_id") @db.Uuid
+  title          String
+  readAt         DateTime?        @map("read_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, organizationId, createdAt])
+  @@map("notifications")
+}
+
+enum WorkflowAction {
+  NOTIFY_USER
+  ASSIGN_USER
+}
+
+/// "When a task (in this project, or any project) moves to <toStatus>, <action> <targetUser>."
+model WorkflowRule {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  projectId      String?        @map("project_id") @db.Uuid
+  name           String
+  toStatus       TaskStatus     @map("to_status")
+  action         WorkflowAction
+  targetUserId   String         @map("target_user_id") @db.Uuid
+  enabled        Boolean        @default(true)
+  createdById    String         @map("created_by_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Composite FK: the project must be in the same organization as the rule.
+  project      Project?     @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  targetUser   User         @relation("WorkflowRuleTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("WorkflowRuleCreatedBy", fields: [createdById], references: [id])
+
+  @@index([organizationId, toStatus])
+  @@map("workflow_rules")
+}
+
+/// Dead-letter record: a background job that failed all its attempts. Kept in PostgreSQL (durable),
+/// shown to platform admins, and re-queued from here by the retry endpoint.
+model FailedJob {
+  id        String    @id @default(uuid()) @db.Uuid
+  queue     String
+  jobId     String    @map("job_id")
+  name      String
+  data      Json
+  error     String
+  attempts  Int
+  failedAt  DateTime  @default(now()) @map("failed_at")
+  retriedAt DateTime? @map("retried_at")
+
+  @@unique([queue, jobId])
+  @@index([retriedAt, failedAt])
+  @@map("failed_jobs")
 }

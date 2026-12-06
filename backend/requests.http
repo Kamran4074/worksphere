@@ -104,3 +104,68 @@ POST http://localhost:8000/v1/analytics/summary
 Content-Type: application/json
 
 { "organization_id": "acme", "as_of": "2026-12-06", "tasks": [] }
+
+# ---------------- Assessment 07: notifications, workflow rules, background jobs ----------------
+# Redis must be running (docker compose up -d). With RUN_WORKER=true the API process runs the workers.
+
+### 20. Log in as the member (notifications are personal)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "member@acme.test", "password": "Password123!" }
+
+### 21. My notifications (meta.unread = unread count); add ?unread=true for unread only
+GET {{api}}/orgs/{{org}}/notifications
+
+@notification = PASTE-NOTIFICATION-ID
+
+### 22. Mark one as read (someone else's id → 404)
+POST {{api}}/orgs/{{org}}/notifications/{{notification}}/read
+
+### 23. Mark all as read
+POST {{api}}/orgs/{{org}}/notifications/read-all
+
+### 24. Log in as the PM again (workflow rules need workflow:manage)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "pm@acme.test", "password": "Password123!" }
+
+@ownerId = PASTE-OWNER-USER-ID
+
+### 25. Rule: "when a task moves to IN_REVIEW, assign it to the owner" (projectId optional = all projects)
+POST {{api}}/orgs/{{org}}/workflow-rules
+Content-Type: application/json
+
+{ "name": "Review by owner", "toStatus": "IN_REVIEW", "action": "ASSIGN_USER", "targetUserId": "{{ownerId}}" }
+
+### 26. List rules (every role can read)
+GET {{api}}/orgs/{{org}}/workflow-rules
+
+@rule = PASTE-RULE-ID
+
+### 27. Disable a rule
+PATCH {{api}}/orgs/{{org}}/workflow-rules/{{rule}}
+Content-Type: application/json
+
+{ "enabled": false }
+
+### 28. Delete a rule
+DELETE {{api}}/orgs/{{org}}/workflow-rules/{{rule}}
+
+### 29. Log in as the platform admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@worksphere.test", "password": "Password123!" }
+
+### 30. Queue counts (waiting / active / delayed / failed per queue)
+GET {{api}}/admin/jobs/stats
+
+### 31. Dead-letter list: jobs that failed every attempt (?includeRetried=true shows retried ones too)
+GET {{api}}/admin/jobs/failed
+
+@failedJob = PASTE-FAILED-JOB-ID
+
+### 32. Retry a failed job (same job id; the processor is idempotent, so no duplicates)
+POST {{api}}/admin/jobs/failed/{{failedJob}}/retry
