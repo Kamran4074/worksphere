@@ -16,6 +16,7 @@ import { auditRouter } from "./modules/audit/audit.routes.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { activityRouter } from "./modules/activity/activity.routes.js";
+import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { commentsRouter } from "./modules/comments/comments.routes.js";
 import { invitationsRouter, publicInvitationsRouter } from "./modules/invitations/invitations.routes.js";
 import { milestonesRouter } from "./modules/milestones/milestones.routes.js";
@@ -64,6 +65,7 @@ export function createApp(options: AppOptions = {}) {
   org.use("/tasks", tasksRouter);
   org.use("/comments", commentsRouter);
   org.use("/activity", activityRouter);
+  org.use("/analytics", analyticsRouter);
   org.use("/audit-events", auditRouter);
   org.use("/", organizationsRouter);
 

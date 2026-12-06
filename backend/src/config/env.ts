@@ -21,6 +21,10 @@ const envSchema = z.object({
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   /** Other auth requests (register, refresh, invitation accept) per IP per 15 minutes. */
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  /** FastAPI analytics service (Assessment 06). Without a key, analytics endpoints answer 503. */
+  ANALYTICS_URL: z.url().default("http://localhost:8000"),
+  ANALYTICS_API_KEY: z.string().min(32, "ANALYTICS_API_KEY must be at least 32 characters").optional(),
+  ANALYTICS_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
 });
 
 const parsed = envSchema.safeParse(process.env);
