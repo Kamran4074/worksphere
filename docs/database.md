@@ -32,6 +32,9 @@ erDiagram
     ORGANIZATIONS ||--o{ WORKFLOW_RULES : has
     PROJECTS |o--o{ WORKFLOW_RULES : "scoped to"
     USERS ||--o{ WORKFLOW_RULES : "target"
+    TASKS ||--o{ ATTACHMENTS : has
+    USERS ||--o{ ATTACHMENTS : uploads
+    ORGANIZATIONS ||--o{ ATTACHMENTS : owns
 
     USERS {
         uuid id PK
@@ -143,6 +146,7 @@ erDiagram
         uuid task_id "nullable, no FK"
         text title
         timestamp read_at "nullable"
+        timestamp emailed_at "nullable (A08)"
     }
     WORKFLOW_RULES {
         uuid id PK
@@ -164,10 +168,34 @@ erDiagram
         int attempts
         timestamp retried_at "nullable"
     }
+    ATTACHMENTS {
+        uuid id PK
+        uuid organization_id FK
+        uuid task_id FK "composite with org"
+        uuid uploader_id FK
+        text object_key UK "orgs/<org>/tasks/<task>/<id>"
+        text file_name
+        int size
+        text mime_type
+        enum status "PENDING | READY"
+        timestamp uploaded_at "nullable"
+    }
+    WEBHOOK_EVENTS {
+        uuid id PK
+        text provider "UK with event_id"
+        text event_id
+        text type
+        uuid organization_id "nullable, no FK"
+        jsonb payload
+        enum status "PROCESSED | IGNORED"
+    }
 ```
 
 `failed_jobs` is platform-level (no organization): it is the dead-letter list for the background jobs, visible
-only to platform administrators.
+only to platform administrators. `webhook_events` is also platform-level: it records every verified delivery,
+including ones that match no organization.
+
+A08 also added `invitations.email_sent_at` and `notifications.emailed_at`: the email job skips rows already sent.
 
 ## Data ownership
 
@@ -213,6 +241,10 @@ only to platform administrators.
 | `notifications_user_id_dedupe_key_key` (unique) | A retried or duplicated job cannot create the same notification twice (A07) |
 | `failed_jobs_queue_job_id_key` (unique) | One dead-letter row per job, even if it fails again after a retry (A07) |
 | Composite FK `workflow_rules (project_id, organization_id)` | A rule can only target a project of its own organization (A07) |
+| `webhook_events_provider_event_id_key` (unique) | A redelivered webhook is processed once; inserted in the same transaction as its effect (A08) |
+| `attachments_object_key_key` (unique) · composite FK `(task_id, organization_id)` | One row per stored object; the task is in the attachment's organization (A08) |
+| `attachments_size_positive_chk` · `attachments_file_name_not_blank_chk` | No empty files or blank names (A08) |
+| `attachments_uploaded_at_matches_status_chk` | `uploaded_at` set **iff** status is `READY` (A08) |
 
 These are in raw SQL (`migrations/20261204160100_integrity_constraints`) because Prisma's schema language cannot
 express CHECK constraints or partial indexes. `prisma migrate diff` confirms Prisma leaves them alone (no drift).
@@ -259,6 +291,7 @@ row locks above, it is enough for these cases and avoids serialization-failure r
 | `20261204160200_task_list_partial_index` | replace task-list index after measuring |
 | `20261204170000_audit_events` | security audit trail (A04), indexed by org/actor/action + time |
 | `20261206120000_notifications_workflow_failed_jobs` | notifications (dedupe key), workflow rules, failed-job dead-letter list (A07) |
+| `20261206160000_integrations_attachments_webhooks` | attachments, webhook_events, email-sent timestamps, attachment CHECKs (A08) |
 
 Commands: `npm run db:migrate` (create, dev) · `npm run db:deploy` (apply, CI/production) · `npm run db:seed`.
 Migrations are never edited after being committed; changes are new migrations.
