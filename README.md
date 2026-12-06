@@ -18,6 +18,7 @@ Browser ──► Next.js (3000) ──/api/* rewrite──► Express API (4000
 |---|---|
 | `frontend/` | Next.js App Router + TypeScript + Tailwind, TanStack Query |
 | `backend/` | Express + TypeScript + Prisma (PostgreSQL), Zod validation, pino logs |
+| `python-package/` | `worksphere_reports`: streaming processor for activity exports (CSV/JSON reports, CLI) |
 | `infra/` | Database init script (later: deployment and backup scripts) |
 | `docs/` | Assessment reports and design notes |
 
@@ -25,6 +26,7 @@ Browser ──► Next.js (3000) ──/api/* rewrite──► Express API (4000
 
 - Node.js 22+ (developed on 24)
 - Docker Desktop (for PostgreSQL and Redis)
+- Python 3.11 (for `python-package/`)
 
 ## Local setup
 
@@ -49,6 +51,8 @@ npm run dev                   # http://localhost:3000
 
 On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp`.
 
+Python package: see [python-package/README.md](python-package/README.md).
+
 ## Demo accounts (seed data)
 
 All passwords: `Password123!`
@@ -68,6 +72,7 @@ All passwords: `Password123!`
 ```bash
 cd backend && npm test        # API tests against the real worksphere_test database (Docker must be running)
 cd frontend && npm test       # component and unit tests (no backend needed)
+cd python-package && .venv\Scripts\python -m pytest   # Python package tests
 ```
 
 Other checks: `npm run typecheck` and (frontend) `npm run lint`.

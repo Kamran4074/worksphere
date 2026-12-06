@@ -1,0 +1,26 @@
+[
+  {
+    "assignee_id": "liam",
+    "completed_tasks": 1,
+    "open_tasks": 1,
+    "overdue_tasks": 1,
+    "avg_cycle_days": 25.0,
+    "on_time_rate": 0.0
+  },
+  {
+    "assignee_id": "maya",
+    "completed_tasks": 1,
+    "open_tasks": 0,
+    "overdue_tasks": 0,
+    "avg_cycle_days": 4.0,
+    "on_time_rate": 1.0
+  },
+  {
+    "assignee_id": null,
+    "completed_tasks": 0,
+    "open_tasks": 1,
+    "overdue_tasks": 0,
+    "avg_cycle_days": null,
+    "on_time_rate": null
+  }
+]
