@@ -388,7 +388,7 @@ rule types, calendar integration, payments.
 | 02 | Express core API | ✅ Done — ready to submit | assessment-02 |
 | 03 | PostgreSQL data model | ✅ Done — ready to submit | assessment-03 |
 | 04 | Auth & authorization | ✅ Done — ready to submit | assessment-04 |
-| 05 | Python processing | | |
+| 05 | Python processing | ✅ Done — ready to submit | assessment-05 |
 | 06 | FastAPI analytics | | |
 | 07 | Real-time & jobs | | |
 | 08 | Integrations | | |
