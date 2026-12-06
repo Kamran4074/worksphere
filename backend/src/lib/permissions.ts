@@ -30,6 +30,8 @@ export const PERMISSIONS = {
   "comment:read": EVERYONE,
   "comment:write": CONTRIBUTORS, // + service: edit = author, delete = author or owner
   "activity:read": EVERYONE,
+  "workflow:read": EVERYONE,
+  "workflow:manage": MANAGERS,
   "analytics:read": ["OWNER", "PROJECT_MANAGER", "AUDITOR"], // workload shows everyone's open work
   "audit:read": ["OWNER", "AUDITOR"],
 } as const satisfies Record<string, MembershipRole[]>;

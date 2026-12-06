@@ -20,10 +20,12 @@ import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { commentsRouter } from "./modules/comments/comments.routes.js";
 import { invitationsRouter, publicInvitationsRouter } from "./modules/invitations/invitations.routes.js";
 import { milestonesRouter } from "./modules/milestones/milestones.routes.js";
+import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { organizationsRouter } from "./modules/organizations/organizations.routes.js";
 import { projectsRouter } from "./modules/projects/projects.routes.js";
 import { tasksRouter } from "./modules/tasks/tasks.routes.js";
 import { teamsRouter } from "./modules/teams/teams.routes.js";
+import { workflowRulesRouter } from "./modules/workflow-rules/workflow-rules.routes.js";
 
 export interface AppOptions {
   loginRateLimitMax?: number;
@@ -66,6 +68,8 @@ export function createApp(options: AppOptions = {}) {
   org.use("/comments", commentsRouter);
   org.use("/activity", activityRouter);
   org.use("/analytics", analyticsRouter);
+  org.use("/notifications", notificationsRouter);
+  org.use("/workflow-rules", workflowRulesRouter);
   org.use("/audit-events", auditRouter);
   org.use("/", organizationsRouter);
 
