@@ -34,3 +34,52 @@ export const ROLE_LABELS: Record<Role, string> = {
   MEMBER: "Team member",
   AUDITOR: "Auditor",
 };
+
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
+
+export const STATUS_LABELS: Record<TaskStatus, string> = {
+  TODO: "To do",
+  IN_PROGRESS: "In progress",
+  IN_REVIEW: "In review",
+  DONE: "Done",
+};
+
+/** Allowed moves (mirrors the API; the API is the one that enforces them). */
+export const STATUS_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
+  TODO: ["IN_PROGRESS"],
+  IN_PROGRESS: ["TODO", "IN_REVIEW", "DONE"],
+  IN_REVIEW: ["IN_PROGRESS", "DONE"],
+  DONE: ["IN_PROGRESS"],
+};
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string | null;
+  status: "ACTIVE" | "ON_HOLD" | "COMPLETED" | "ARCHIVED";
+  taskCount?: number;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  dueDate: string | null;
+  version: number;
+  assignee: { id: string; name: string } | null;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  taskId: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+/** Roles that may create and edit tasks (auditors are read-only). */
+export const canEditTasks = (role: Role) => role !== "AUDITOR";
+export const canManageProjects = (role: Role) => role === "OWNER" || role === "PROJECT_MANAGER";
+export const canReadAnalytics = (role: Role) => role !== "MEMBER";
