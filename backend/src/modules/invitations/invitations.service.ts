@@ -1,10 +1,12 @@
 // Invitations: an owner invites an email with a role; the invitee accepts with a one-time token.
-// Email delivery is added in A08 — until then the API returns the invite link to the owner.
+// The invitation email is sent by a background job (A08). The API still returns the link once, so the
+// owner can share it another way if email delivery fails.
 import bcrypt from "bcryptjs";
 import { env } from "../../config/env.js";
 import { recordActivity } from "../../lib/activity.js";
 import type { OrgContext } from "../../lib/context.js";
 import { AppError, badRequest, conflict, notFound, unauthenticated } from "../../lib/errors.js";
+import { enqueueEmail } from "../../jobs/queues.js";
 import { prisma } from "../../lib/prisma.js";
 import { generateRefreshToken as generateToken, hashToken } from "../auth/tokens.js";
 import { audit } from "../audit/audit.service.js";
@@ -57,6 +59,9 @@ export const invitationsService = {
       );
       return created;
     });
+
+    // After commit: email the link. The plain token travels only in the job (removed when sent).
+    enqueueEmail({ kind: "invitation", invitationId: invitation.id, token });
 
     // The plain token is shown exactly once (only its hash is stored).
     return { ...invitation, inviteToken: token, inviteUrl: `/invite/${token}` };

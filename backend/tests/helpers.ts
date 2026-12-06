@@ -10,7 +10,7 @@ export const PASSWORD = "Password123!";
 
 export async function resetDb() {
   // CASCADE also empties every table that references these (projects, tasks, comments, activity...).
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users", "organizations", "failed_jobs" RESTART IDENTITY CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users", "organizations", "failed_jobs", "webhook_events" RESTART IDENTITY CASCADE');
 }
 
 export async function createOrg(name: string) {

@@ -106,6 +106,7 @@ export function ProjectBoard({ orgId, projectId, role }: { orgId: string; projec
                 <th scope="col" className="px-4 py-3 font-medium">Status</th>
                 <th scope="col" className="px-4 py-3 font-medium">Assignee</th>
                 <th scope="col" className="px-4 py-3 font-medium">Due</th>
+                <th scope="col" className="px-4 py-3 font-medium">Files</th>
                 <th scope="col" className="px-4 py-3 font-medium">Version</th>
               </tr>
             </thead>
@@ -113,6 +114,8 @@ export function ProjectBoard({ orgId, projectId, role }: { orgId: string; projec
               {tasks.data.data.map((task) => (
                 <TaskRow
                   key={task.id}
+                  orgId={orgId}
+                  projectId={projectId}
                   task={task}
                   editable={editable}
                   saving={changeStatus.isPending && changeStatus.variables?.task.id === task.id}

@@ -83,3 +83,15 @@ export interface AppNotification {
 export const canEditTasks = (role: Role) => role !== "AUDITOR";
 export const canManageProjects = (role: Role) => role === "OWNER" || role === "PROJECT_MANAGER";
 export const canReadAnalytics = (role: Role) => role !== "MEMBER";
+
+/** A file on a task (Assessment 08). Bytes live in object storage; download via a presigned URL. */
+export interface Attachment {
+  id: string;
+  taskId: string;
+  fileName: string;
+  size: number;
+  mimeType: string;
+  status: "PENDING" | "READY";
+  createdAt: string;
+  uploader: { id: string; name: string };
+}

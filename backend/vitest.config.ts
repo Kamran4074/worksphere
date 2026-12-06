@@ -26,6 +26,16 @@ export default defineConfig({
       REDIS_URL: "redis://localhost:6379/1",
       QUEUE_PREFIX: "test",
       RUN_WORKER: "false",
+      // Assessment 08: real Mailpit and MinIO from docker-compose; tests use their own bucket.
+      SMTP_HOST: "localhost",
+      SMTP_PORT: "1025",
+      S3_ENDPOINT: "http://localhost:9000",
+      S3_BUCKET: "worksphere-test",
+      S3_ACCESS_KEY_ID: "worksphere",
+      S3_SECRET_ACCESS_KEY: "worksphere-dev-secret",
+      ATTACHMENT_MAX_BYTES: "1048576", // 1 MB keeps the size tests small
+      WEBHOOK_GIT_SECRET: "test-webhook-secret-that-is-long-enough-123",
+      WEBHOOK_TOLERANCE_SECONDS: "300",
     },
   },
 });

@@ -30,6 +30,8 @@ export const PERMISSIONS = {
   "comment:read": EVERYONE,
   "comment:write": CONTRIBUTORS, // + service: edit = author, delete = author or owner
   "activity:read": EVERYONE,
+  "attachment:read": EVERYONE,
+  "attachment:write": CONTRIBUTORS, // + service: delete = uploader or manager
   "workflow:read": EVERYONE,
   "workflow:manage": MANAGERS,
   "analytics:read": ["OWNER", "PROJECT_MANAGER", "AUDITOR"], // workload shows everyone's open work

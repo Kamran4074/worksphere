@@ -169,3 +169,60 @@ GET {{api}}/admin/jobs/failed
 
 ### 32. Retry a failed job (same job id; the processor is idempotent, so no duplicates)
 POST {{api}}/admin/jobs/failed/{{failedJob}}/retry
+
+# ---------------- Assessment 08: email, attachments, signed webhook ----------------
+# docker compose up -d starts Mailpit (inbox http://localhost:8025) and MinIO (console http://localhost:9001).
+
+### 33. Log in as the owner and invite someone → the email appears in Mailpit within a second
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "owner@acme.test", "password": "Password123!" }
+
+###
+POST {{api}}/orgs/{{org}}/invitations
+Content-Type: application/json
+
+{ "email": "new.hire@example.test", "role": "MEMBER" }
+
+### 34. Log in as the member (attachments: owner, PM and members; auditors read only)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "member@acme.test", "password": "Password123!" }
+
+### 35. Ask for an upload URL (validates name, size ≤ 10 MB, type). Copy data.upload.url and data.attachment.id
+POST {{api}}/orgs/{{org}}/tasks/{{task}}/attachments
+Content-Type: application/json
+
+{ "fileName": "notes.txt", "size": 11, "mimeType": "text/plain" }
+
+@uploadUrl = PASTE-PRESIGNED-URL
+@attachment = PASTE-ATTACHMENT-ID
+
+### 36. Upload the file straight to storage (exactly 11 bytes, same Content-Type — both are signed)
+PUT {{uploadUrl}}
+Content-Type: text/plain
+
+hello world
+
+### 37. Confirm the upload (the API checks the stored object's size and type)
+POST {{api}}/orgs/{{org}}/attachments/{{attachment}}/complete
+
+### 38. List a task's files
+GET {{api}}/orgs/{{org}}/tasks/{{task}}/attachments
+
+### 39. Get a 5-minute download URL
+GET {{api}}/orgs/{{org}}/attachments/{{attachment}}/download
+
+### 40. Delete (uploader or manager)
+DELETE {{api}}/orgs/{{org}}/attachments/{{attachment}}
+
+### 41. Webhook without a valid signature → 401.
+# To send a correctly signed one: cd backend; npm run webhook:send -- <orgId> <taskId> [eventId]
+# (send the same eventId twice: the second answer is "duplicate")
+POST {{api}}/webhooks/git
+Content-Type: application/json
+X-WorkSphere-Signature: t=1,v1=00
+
+{ "id": "evt_1", "type": "commit.pushed", "data": {} }

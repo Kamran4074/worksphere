@@ -3,7 +3,7 @@
 // Retry-safe by design — the job can run twice, crash halfway, or be re-queued by an admin:
 //   - every notification has a dedupe key, unique per user in PostgreSQL ("activity:<id>"),
 //     and is inserted with ON CONFLICT DO NOTHING (skipDuplicates);
-//   - only rows that were really inserted are pushed to the browser;
+//   - only rows that were really inserted are pushed to the browser (and emailed);
 //   - a workflow "assign" is skipped if the task already has that assignee.
 import type { ActivityLog, Prisma } from "../../generated/prisma/client.js";
 import type { NotificationType } from "../../generated/prisma/enums.js";
@@ -13,6 +13,7 @@ import { prisma } from "../../lib/prisma.js";
 import { tasksRepository } from "../../modules/tasks/tasks.repository.js";
 import { realtime } from "../../realtime/socket.js";
 import { publishActivity } from "../publish.js";
+import { enqueueEmail } from "../queues.js";
 
 type Changes = Record<string, { from?: unknown; to?: unknown } | unknown>;
 
@@ -31,6 +32,7 @@ export async function createNotifications(items: NewNotification[]) {
   const created = await prisma.notification.createManyAndReturn({ data: items, skipDuplicates: true });
   for (const n of created) {
     realtime.toUser(n.userId, "notification", { id: n.id, type: n.type, title: n.title, taskId: n.taskId, organizationId: n.organizationId });
+    enqueueEmail({ kind: "notification", notificationId: n.id }); // A08: also by email (skipped if read first)
   }
   return created;
 }
@@ -50,7 +52,8 @@ export async function processActivity(activityId: string) {
 
   const changes = (activity.changes ?? {}) as Changes;
   const actorName = activity.actor?.name ?? "Automation";
-  const taskId = activity.entityType === "comment" ? (changes.taskId as string | undefined) : activity.entityId;
+  // Task activities point at the task; comments and attachments carry their task id in `changes`.
+  const taskId = activity.entityType === "task" ? activity.entityId : (changes.taskId as string | undefined);
   if (!taskId) return { created: 0 };
   const task = await prisma.task.findFirst({ where: { id: taskId, organizationId: activity.organizationId } });
   if (!task) return { created: 0 }; // task deleted before the job ran

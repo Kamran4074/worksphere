@@ -4,7 +4,7 @@ import { uuidField } from "../../lib/schemas.js";
 
 export const listActivityQuery = paginationQuery.extend({
   entityType: z
-    .enum(["organization", "membership", "invitation", "team", "project", "milestone", "task", "comment"])
+    .enum(["organization", "membership", "invitation", "team", "project", "milestone", "task", "comment", "attachment"])
     .optional(),
   entityId: uuidField.optional(),
   actorId: uuidField.optional(),

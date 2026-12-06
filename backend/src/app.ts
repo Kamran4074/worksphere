@@ -17,6 +17,7 @@ import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { activityRouter } from "./modules/activity/activity.routes.js";
 import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
+import { attachmentsRouter } from "./modules/attachments/attachments.routes.js";
 import { commentsRouter } from "./modules/comments/comments.routes.js";
 import { invitationsRouter, publicInvitationsRouter } from "./modules/invitations/invitations.routes.js";
 import { milestonesRouter } from "./modules/milestones/milestones.routes.js";
@@ -25,6 +26,7 @@ import { organizationsRouter } from "./modules/organizations/organizations.route
 import { projectsRouter } from "./modules/projects/projects.routes.js";
 import { tasksRouter } from "./modules/tasks/tasks.routes.js";
 import { teamsRouter } from "./modules/teams/teams.routes.js";
+import { webhooksRouter } from "./modules/webhooks/webhooks.routes.js";
 import { workflowRulesRouter } from "./modules/workflow-rules/workflow-rules.routes.js";
 
 export interface AppOptions {
@@ -51,6 +53,8 @@ export function createApp(options: AppOptions = {}) {
     }),
   );
   app.use(helmet());
+  // Webhooks first: they need the raw body for signature checks, and use no cookies (A08).
+  app.use("/api/v1/webhooks", webhooksRouter);
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
   app.use(csrfOriginCheck(options.allowedOrigins ?? env.APP_ORIGINS));
@@ -66,6 +70,7 @@ export function createApp(options: AppOptions = {}) {
   org.use("/milestones", milestonesRouter);
   org.use("/tasks", tasksRouter);
   org.use("/comments", commentsRouter);
+  org.use("/attachments", attachmentsRouter);
   org.use("/activity", activityRouter);
   org.use("/analytics", analyticsRouter);
   org.use("/notifications", notificationsRouter);
