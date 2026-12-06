@@ -1,7 +1,8 @@
 // Express owns the data; FastAPI only computes. We load this organization's tasks,
-// send them to the analytics service, and return its answer.
+// send them to the analytics service, and return its answer (cached in Redis for 15 minutes).
 import type { OrgContext } from "../../lib/context.js";
 import { projectsService } from "../projects/projects.service.js";
+import { type Scope, analyticsCache } from "./analytics.cache.js";
 import { type TaskSnapshot, analyticsClient } from "./analytics.client.js";
 import { analyticsRepository } from "./analytics.repository.js";
 
@@ -20,22 +21,31 @@ const toSnapshot = (t: Row): TaskSnapshot => ({
 
 const today = () => new Date().toISOString().slice(0, 10); // UTC date
 
-async function analyse(ctx: OrgContext, rows: Row[], weeks: number, requestId?: string) {
-  return analyticsClient.summary(
-    { organization_id: ctx.organizationId, as_of: today(), weeks, tasks: rows.map(toSnapshot) },
+/** Loads the tasks, calls the analytics service and stores the result. Also used by the refresh job. */
+export async function computeAnalytics(scope: Scope, requestId?: string) {
+  const rows = await analyticsRepository.taskSnapshots(scope.organizationId, scope.projectId);
+  const result = await analyticsClient.summary(
+    { organization_id: scope.organizationId, as_of: today(), weeks: scope.weeks, tasks: rows.map(toSnapshot) },
     requestId,
   );
+  await analyticsCache.set(scope, result);
+  return result;
+}
+
+async function cachedOrCompute(scope: Scope, requestId?: string) {
+  const cached = await analyticsCache.get(scope);
+  if (cached) return { data: cached.data, meta: { ...cached.meta, cached: true } };
+  const fresh = await computeAnalytics(scope, requestId);
+  return { data: fresh.data, meta: { ...(fresh.meta as object), cached: false } };
 }
 
 export const analyticsService = {
   async forProject(ctx: OrgContext, projectId: string, weeks: number, requestId?: string) {
-    await projectsService.getOrThrow(ctx, projectId); // 404 for another org's project, before any call
-    const rows = await analyticsRepository.taskSnapshots(ctx.organizationId, projectId);
-    return analyse(ctx, rows, weeks, requestId);
+    await projectsService.getOrThrow(ctx, projectId); // 404 for another org's project, before anything else
+    return cachedOrCompute({ organizationId: ctx.organizationId, projectId, weeks }, requestId);
   },
 
-  async forOrganization(ctx: OrgContext, weeks: number, requestId?: string) {
-    const rows = await analyticsRepository.taskSnapshots(ctx.organizationId);
-    return analyse(ctx, rows, weeks, requestId);
+  forOrganization(ctx: OrgContext, weeks: number, requestId?: string) {
+    return cachedOrCompute({ organizationId: ctx.organizationId, weeks }, requestId);
   },
 };

@@ -1,14 +1,24 @@
-// Process entry point: starts the HTTP server and shuts down gracefully.
+// Process entry point: HTTP server + Socket.IO + (optionally) job workers, with graceful shutdown.
+import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { closeQueues } from "./jobs/queues.js";
+import { startWorkers } from "./jobs/worker.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { closeRedis } from "./lib/redis.js";
+import { attachRealtime, realtime } from "./realtime/socket.js";
 
-const server = createApp().listen(env.PORT, () => {
+const server = createServer(createApp());
+attachRealtime(server, env.APP_ORIGINS);
+const workers = env.RUN_WORKER ? await startWorkers() : undefined;
+
+server.listen(env.PORT, () => {
   logger.info(`WorkSphere API listening on http://localhost:${env.PORT}`);
 });
 
-// On SIGTERM (Docker/Render stop) or Ctrl+C: stop taking new requests, finish in-flight ones, close the DB pool.
+// On SIGTERM (Docker/Render stop) or Ctrl+C: stop taking new requests and sockets, let the current job
+// finish, then close Redis and the DB pool. A job interrupted by a hard kill is re-run (stalled job).
 let shuttingDown = false;
 function shutdown(signal: string) {
   if (shuttingDown) return;
@@ -22,10 +32,14 @@ function shutdown(signal: string) {
   forceExit.unref();
 
   server.close(async () => {
+    await workers?.close();
+    await closeQueues();
+    await closeRedis();
     await prisma.$disconnect();
     logger.info("Shutdown complete");
     process.exit(0);
   });
+  void realtime.close(); // disconnects sockets so server.close() can finish
 }
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));

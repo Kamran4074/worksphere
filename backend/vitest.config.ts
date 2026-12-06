@@ -22,6 +22,10 @@ export default defineConfig({
       ANALYTICS_URL: "http://127.0.0.1:18765",
       ANALYTICS_API_KEY: "test-analytics-key-that-is-long-enough-123",
       ANALYTICS_TIMEOUT_MS: "500",
+      // Redis database 1 with its own prefix: tests never touch development jobs.
+      REDIS_URL: "redis://localhost:6379/1",
+      QUEUE_PREFIX: "test",
+      RUN_WORKER: "false",
     },
   },
 });

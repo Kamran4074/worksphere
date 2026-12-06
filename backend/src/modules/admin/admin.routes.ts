@@ -2,7 +2,7 @@ import { Router } from "express";
 import { paginationQuery } from "../../lib/pagination.js";
 import { authenticate, requirePlatformAdmin } from "../../middleware/authenticate.js";
 import { validate } from "../../middleware/validate.js";
-import { adminController } from "./admin.controller.js";
+import { adminController, failedJobsQuery } from "./admin.controller.js";
 
 export const adminRouter = Router();
 
@@ -10,3 +10,8 @@ export const adminRouter = Router();
 adminRouter.use(authenticate, requirePlatformAdmin);
 
 adminRouter.get("/organizations", validate(paginationQuery, "query"), adminController.listOrganizations);
+
+// Background jobs (Assessment 07): queue counts, dead-lettered jobs, controlled retry.
+adminRouter.get("/jobs/stats", adminController.jobStats);
+adminRouter.get("/jobs/failed", validate(failedJobsQuery, "query"), adminController.listFailedJobs);
+adminRouter.post("/jobs/failed/:failedJobId/retry", adminController.retryFailedJob);

@@ -10,7 +10,7 @@ export const PASSWORD = "Password123!";
 
 export async function resetDb() {
   // CASCADE also empties every table that references these (projects, tasks, comments, activity...).
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users", "organizations" RESTART IDENTITY CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users", "organizations", "failed_jobs" RESTART IDENTITY CASCADE');
 }
 
 export async function createOrg(name: string) {
@@ -74,4 +74,23 @@ export function getCookie(res: request.Response, name: string): string | undefin
   const raw = res.headers["set-cookie"] as unknown as string[] | undefined;
   const match = raw?.find((c) => c.startsWith(`${name}=`));
   return match?.split(";")[0]?.slice(name.length + 1);
+}
+
+/** Logs in and returns the raw access token (for Socket.IO clients and Bearer requests). */
+export async function accessTokenFor(email: string): Promise<string> {
+  const res = await request(app).post("/api/v1/auth/login").send({ email, password: PASSWORD });
+  const token = getCookie(res, "access_token");
+  if (!token) throw new Error(`login failed for ${email}`);
+  return token;
+}
+
+/** Polls until `check` returns a truthy value (background jobs, fire-and-forget work). */
+export async function waitFor<T>(check: () => Promise<T | undefined | null | false>, timeoutMs = 5000): Promise<T> {
+  const started = Date.now();
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() - started > timeoutMs) throw new Error("waitFor: condition not met in time");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }

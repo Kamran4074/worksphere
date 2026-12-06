@@ -25,6 +25,15 @@ const envSchema = z.object({
   ANALYTICS_URL: z.url().default("http://localhost:8000"),
   ANALYTICS_API_KEY: z.string().min(32, "ANALYTICS_API_KEY must be at least 32 characters").optional(),
   ANALYTICS_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
+  /** Redis: job queues (BullMQ) and the analytics cache (Assessment 07). */
+  REDIS_URL: z.string().default("redis://localhost:6379"),
+  /** Prefix for all queue keys in Redis, so environments sharing a Redis never mix jobs. */
+  QUEUE_PREFIX: z.string().default("worksphere"),
+  /** Run the job workers inside the API process (Render free tier has no separate workers). */
+  RUN_WORKER: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
 });
 
 const parsed = envSchema.safeParse(process.env);

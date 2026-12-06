@@ -3,7 +3,7 @@
 import { type IncomingHttpHeaders, type Server, createServer } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../src/lib/prisma.js";
-import { type Tenants, setupTenants } from "./helpers.js";
+import { type Tenants, setupTenants, waitFor } from "./helpers.js";
 
 type Mode = "ok" | "slow" | "bad-request" | "server-error";
 
@@ -106,6 +106,23 @@ describe("project analytics", () => {
     const res = await t.agents.pm.get(`${t.base}/analytics?weeks=99`);
     expect(res.status).toBe(400);
     expect(received).toHaveLength(0);
+  });
+});
+
+describe("analytics cache (Assessment 07)", () => {
+  it("the second request is served from Redis; a task change invalidates the cache", async () => {
+    const first = await t.agents.pm.get(`${t.base}/analytics/projects/${projectId}`);
+    const second = await t.agents.pm.get(`${t.base}/analytics/projects/${projectId}`);
+    expect(first.body.meta.cached).toBe(false);
+    expect(second.body.meta).toMatchObject({ cached: true, cachedAt: expect.any(String) });
+    expect(received).toHaveLength(1); // the service was called once
+
+    await t.agents.pm.post(`${t.base}/projects/${projectId}/tasks`).send({ title: "New work" });
+    await waitFor(async () => {
+      const res = await t.agents.pm.get(`${t.base}/analytics/projects/${projectId}`);
+      return res.body.meta.cached === false;
+    });
+    expect(received.length).toBeGreaterThanOrEqual(2);
   });
 });
 
