@@ -10,14 +10,16 @@ assign work, collaborate and track delivery. Each organization only ever sees it
 
 ```
 Browser ──► Next.js (3000) ──/api/* rewrite──► Express API (4000) ──► PostgreSQL (5432)
-             Server Components call                                    Redis (6379, used from A07)
-             the API with the user's cookies
+             Server Components call                 │                  Redis (6379, used from A07)
+             the API with the user's cookies        └─ X-API-Key ──► FastAPI analytics (8000)
+                                                                       uses python-package
 ```
 
 | Folder | What |
 |---|---|
 | `frontend/` | Next.js App Router + TypeScript + Tailwind, TanStack Query |
 | `backend/` | Express + TypeScript + Prisma (PostgreSQL), Zod validation, pino logs |
+| `analytics-service/` | FastAPI analytics (project health, workload, cycle time, delivery); stateless, API-key protected |
 | `python-package/` | `worksphere_reports`: streaming processor for activity exports (CSV/JSON reports, CLI) |
 | `infra/` | Database init script (later: deployment and backup scripts) |
 | `docs/` | Assessment reports and design notes |
@@ -52,6 +54,8 @@ npm run dev                   # http://localhost:3000
 On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp`.
 
 Python package: see [python-package/README.md](python-package/README.md).
+Analytics service: see [analytics-service/README.md](analytics-service/README.md). Put the same `ANALYTICS_API_KEY`
+in `analytics-service/.env` and `backend/.env`.
 
 ## Demo accounts (seed data)
 
@@ -73,6 +77,7 @@ All passwords: `Password123!`
 cd backend && npm test        # API tests against the real worksphere_test database (Docker must be running)
 cd frontend && npm test       # component and unit tests (no backend needed)
 cd python-package && .venv\Scripts\python -m pytest   # Python package tests
+cd analytics-service && .venv\Scripts\python -m pytest   # FastAPI service tests
 ```
 
 Other checks: `npm run typecheck` and (frontend) `npm run lint`.

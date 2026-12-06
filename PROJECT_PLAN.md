@@ -365,6 +365,7 @@ rule types, calendar integration, payments.
 | Access-token revocation | Not immediate | Valid up to 15 min after logout (no deny-list); refresh token is revoked at once |
 | npm audit | Dev-only advisory | Prisma CLI dev dependency (`effect`); not in production image; recheck in A11 |
 | Event timestamps | `timestamp(3)` UTC | Prisma default, not `timestamptz`; always written in UTC |
+| Analytics | Computed per request | No cache until A07; max 50k tasks per request; one shared service key |
 | Hosting | Render free tier | Services sleep when idle (cold start 30–60 s); worker runs inside API process; Redis non-persistent; free Postgres expires after ~30 days |
 
 ---
@@ -389,7 +390,7 @@ rule types, calendar integration, payments.
 | 03 | PostgreSQL data model | ✅ Done — ready to submit | assessment-03 |
 | 04 | Auth & authorization | ✅ Done — ready to submit | assessment-04 |
 | 05 | Python processing | ✅ Done — ready to submit | assessment-05 |
-| 06 | FastAPI analytics | | |
+| 06 | FastAPI analytics | ✅ Done — ready to submit | assessment-06 |
 | 07 | Real-time & jobs | | |
 | 08 | Integrations | | |
 | 09 | Docker & environments | | |
@@ -411,3 +412,4 @@ rule types, calendar integration, payments.
 | 2026-12-04 | Backend tests use Vitest (not Jest); members page open to owner + PM; `/forbidden` instead of `/403` |
 | 2026-12-04 | A04: separate `audit_events` table; refresh reuse grace window 10 s; rate limit per IP+email; CSRF via Origin check (`APP_ORIGINS`) |
 | 2026-12-04 | Rule 8: no AI co-author/attribution lines in commits or PRs; AI may make local commits only |
+| 2026-12-06 | A06: Express → FastAPI via `/v1/analytics/summary`; `analytics:read` = owner, PM, auditor; upstream 4xx → 502, timeout/5xx → 503 |
